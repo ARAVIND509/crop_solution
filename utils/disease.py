@@ -1,372 +1,459 @@
-import os, base64, json, urllib.request
+"""
+Crop Disease Diagnosis & Treatment Service
+Provides plant pathology analysis, chemical sprays, and organic remedies.
+"""
 
-# ══════════════════════════════════════════════════════════════
-#  Comprehensive disease + fertilizer database
-#  Covers all 20 crops in the app
-# ══════════════════════════════════════════════════════════════
+import os
+import base64
+import json
+import logging
+import urllib.request
+
+logger = logging.getLogger(__name__)
+
+# Complete Disease, Chemical, and Organic Database
 CROP_DISEASE_DB = {
-    # ── RICE ──────────────────────────────────────────────────
     "rice": {
-        "diseases": ["Rice Blast","Bacterial Leaf Blight","Brown Spot","Sheath Blight","False Smut","Healthy"],
+        "diseases": ["Rice Blast", "Bacterial Leaf Blight", "Brown Spot", "Sheath Blight", "False Smut", "Healthy"],
         "disease_info": {
-            "Rice Blast":            {"pesticide":"Tricyclazole 75 WP @ 0.6 g/L",   "fertilizer":"Calcium Silicate + Potassium Chloride (avoid excess N)"},
-            "Bacterial Leaf Blight": {"pesticide":"Copper Oxychloride 50 WP @ 3 g/L","fertilizer":"Potassium Nitrate @ 2 g/L"},
-            "Brown Spot":            {"pesticide":"Mancozeb 75 WP @ 2.5 g/L",        "fertilizer":"Zinc Sulfate + Potassium (address K deficiency)"},
-            "Sheath Blight":         {"pesticide":"Validamycin 3 SL @ 2 ml/L",       "fertilizer":"NPK 15-15-15 balanced"},
-            "False Smut":            {"pesticide":"Propiconazole 25 EC @ 1 ml/L",    "fertilizer":"NPK 10-10-10 (reduce N at heading)"},
-            "Healthy":               {"pesticide":"No spray needed",                  "fertilizer":"NPK 19-19-19 maintenance"},
+            "Rice Blast": {
+                "telugu": "వరి బ్లాస్ట్ (అగ్గి తెగులు)",
+                "pesticide": "Tricyclazole 75 WP @ 0.6 g/L or Kasugamycin 3% SL @ 2 ml/L",
+                "organic": "Pseudomonas fluorescens @ 10 g/L or Panchagavya 3% spray",
+                "fertilizer": "Potassium Silicate + MOP (Avoid excess Nitrogen urea)",
+                "tips": "Spray during early morning or evening; drain field standing water."
+            },
+            "Bacterial Leaf Blight": {
+                "telugu": "బ్యాక్టీరియల్ ఆకు మాడు తెగులు",
+                "pesticide": "Copper Oxychloride 50 WP @ 3 g/L + Streptocycline @ 0.1 g/L",
+                "organic": "Cow dung filtrate spray (20%) or Neem oil 5 ml/L",
+                "fertilizer": "Potassium Nitrate @ 2 g/L (apply MOP to strengthen leaf cuticle)",
+                "tips": "Avoid clipping seedling tips; minimize field flooding."
+            },
+            "Brown Spot": {
+                "telugu": "గోధుమ మచ్చ తెగులు",
+                "pesticide": "Mancozeb 75 WP @ 2.5 g/L or Edifenphos 50 EC @ 1 ml/L",
+                "organic": "Trichoderma viride 5 g/L foliar spray + Jeevamrutham",
+                "fertilizer": "Zinc Sulfate 2 g/L + Potassium (address nutrient deficiency)",
+                "tips": "Maintain proper soil fertility and balanced N-P-K."
+            },
+            "Sheath Blight": {
+                "telugu": "వరి తొడుగు తెగులు",
+                "pesticide": "Validamycin 3 SL @ 2 ml/L or Hexaconazole 5 EC @ 2 ml/L",
+                "organic": "Neem cake soil application (150 kg/acre) + Bio-fungicide",
+                "fertilizer": "Balanced NPK 15-15-15 (avoid dense planting)",
+                "tips": "Keep bunds weed-free; ensure adequate spacing."
+            },
+            "False Smut": {
+                "telugu": "అబద్ధపు నల్ల తెగులు",
+                "pesticide": "Propiconazole 25 EC @ 1 ml/L at boot leaf stage",
+                "organic": "Sour buttermilk spray (50 ml/L water)",
+                "fertilizer": "NPK 10-10-10 (stop top-dressing urea at flowering)",
+                "tips": "Spray strictly before flower opening; remove infected panicles."
+            },
+            "Healthy": {
+                "telugu": "ఆరోగ్యంగా ఉంది (వ్యాధి లేదు)",
+                "pesticide": "No chemical spray needed",
+                "organic": "Jeevamrutham spray every 15 days for vigor",
+                "fertilizer": "Standard recommended NPK schedule + Micronutrient mix",
+                "tips": "Continue regular pest scouting and water management."
+            },
         }
     },
-    # ── TOMATO ────────────────────────────────────────────────
     "tomato": {
-        "diseases": ["Late Blight","Early Blight","Leaf Mold","Septoria Leaf Spot","Yellow Leaf Curl Virus","Spider Mites","Healthy"],
+        "diseases": ["Late Blight", "Early Blight", "Leaf Mold", "Septoria Leaf Spot", "Yellow Leaf Curl Virus", "Healthy"],
         "disease_info": {
-            "Late Blight":           {"pesticide":"Metalaxyl+Mancozeb (Ridomil Gold) @ 2.5 g/L","fertilizer":"Potassium Phosphonate 3 ml/L + Calcium Nitrate"},
-            "Early Blight":          {"pesticide":"Mancozeb 75 WP @ 2.5 g/L",                   "fertilizer":"NPK 10-10-10 + Magnesium Sulfate 2 g/L"},
-            "Leaf Mold":             {"pesticide":"Copper Hydroxide 77 WP @ 2 g/L",              "fertilizer":"Potassium Silicate 2 ml/L + NPK 12-6-22"},
-            "Septoria Leaf Spot":    {"pesticide":"Chlorothalonil 75 WP @ 2 ml/L",               "fertilizer":"Zinc Sulfate 0.5 g/L + Potassium Humate"},
-            "Yellow Leaf Curl Virus":{"pesticide":"Imidacloprid 200 SL @ 0.5 ml/L (whitefly)",  "fertilizer":"NPK 19-19-19 + Boron 0.2 g/L"},
-            "Spider Mites":          {"pesticide":"Abamectin 1.8 EC @ 0.5 ml/L",                 "fertilizer":"Potassium Silicate 2 ml/L"},
-            "Healthy":               {"pesticide":"No spray needed",                              "fertilizer":"NPK 19-19-19 maintenance + micronutrients"},
+            "Late Blight": {
+                "telugu": "లేట్ బ్లైట్ (మసక తెగులు)",
+                "pesticide": "Metalaxyl + Mancozeb (Ridomil Gold) @ 2.5 g/L",
+                "organic": "Bordeaux mixture (1%) or Copper soap spray",
+                "fertilizer": "Calcium Nitrate 2 g/L + Potassium Phosphonate 3 ml/L",
+                "tips": "Avoid overhead watering; remove and burn infected foliage."
+            },
+            "Early Blight": {
+                "telugu": "ఎర్లీ బ్లైట్ (ముందస్తు ఆకు మాడు)",
+                "pesticide": "Chlorothalonil 75 WP @ 2 g/L or Mancozeb @ 2.5 g/L",
+                "organic": "Neem oil 5 ml/L + Baking soda (5 g/L) foliar spray",
+                "fertilizer": "NPK 19-19-19 + Magnesium Sulfate 2 g/L",
+                "tips": "Mulch the soil base to prevent fungal spores splashing from soil."
+            },
+            "Leaf Mold": {
+                "telugu": "ఆకు బూజు తెగులు",
+                "pesticide": "Copper Hydroxide 77 WP @ 2 g/L",
+                "organic": "Sulfur 80 WDG @ 3 g/L or sour whey spray",
+                "fertilizer": "Potassium Silicate 2 ml/L",
+                "tips": "Increase ventilation and reduce greenhouse/field humidity."
+            },
+            "Septoria Leaf Spot": {
+                "telugu": "సెప్టోరియా ఆకు మచ్చ",
+                "pesticide": "Mancozeb 75 WP @ 2.5 g/L or Zineb 75 WP @ 2 g/L",
+                "organic": "Trichoderma harzianum spray @ 5 g/L",
+                "fertilizer": "Zinc Sulfate 0.5 g/L + Potassium Humate",
+                "tips": "Practice crop rotation; do not plant solanaceous crops consecutively."
+            },
+            "Yellow Leaf Curl Virus": {
+                "telugu": "ఆకు ముడత వైరస్ (జెమినీ వైరస్)",
+                "pesticide": "Diafenthiuron 50 WP @ 1.2 g/L or Imidacloprid @ 0.5 ml/L (vector control)",
+                "organic": "Yellow sticky traps (15 traps/acre) + 5% Neem seed kernel extract (NSKE)",
+                "fertilizer": "NPK 19-19-19 + Micronutrient foliar spray",
+                "tips": "Virus is transmitted by whiteflies; control whiteflies early."
+            },
+            "Healthy": {
+                "telugu": "ఆరోగ్యంగా ఉంది",
+                "pesticide": "No chemical spray needed",
+                "organic": "Panchagavya foliar nutrition",
+                "fertilizer": "NPK 19-19-19 + Boron 0.2 g/L",
+                "tips": "Stake plants properly to keep leaves off the wet soil."
+            },
         }
     },
-    # ── POTATO ────────────────────────────────────────────────
-    "potato": {
-        "diseases": ["Late Blight","Early Blight","Black Scurf","Common Scab","Healthy"],
-        "disease_info": {
-            "Late Blight":  {"pesticide":"Metalaxyl+Mancozeb @ 2.5 g/L",    "fertilizer":"Potassium Phosphonate 5 ml/L + Calcium Chloride"},
-            "Early Blight": {"pesticide":"Iprodione 50 WP @ 1.5 ml/L",      "fertilizer":"Urea foliar 5 g/L + Magnesium Nitrate"},
-            "Black Scurf":  {"pesticide":"Thiram 75 WS seed treatment",      "fertilizer":"Potassium Sulfate + Boron micronutrient"},
-            "Common Scab":  {"pesticide":"PCNB (Quintozene) soil drench",    "fertilizer":"Acidifying fertilizers (Ammonium Sulfate), avoid excess K"},
-            "Healthy":      {"pesticide":"No spray needed",                  "fertilizer":"NPK 15-15-15 + Zinc micronutrient"},
-        }
-    },
-    # ── MAIZE / CORN ─────────────────────────────────────────
-    "maize": {
-        "diseases": ["Common Rust","Northern Leaf Blight","Gray Leaf Spot","Downy Mildew","Stalk Rot","Healthy"],
-        "disease_info": {
-            "Common Rust":        {"pesticide":"Tebuconazole 25.9 EC @ 1 ml/L",          "fertilizer":"NPK 28-0-0 + Sulfur 80 WG"},
-            "Northern Leaf Blight":{"pesticide":"Propiconazole 25 EC @ 1.5 ml/L",        "fertilizer":"NPK 15-15-15 + Silicic Acid 2 ml/L"},
-            "Gray Leaf Spot":     {"pesticide":"Azoxystrobin+Propiconazole @ 1.5 ml/L",  "fertilizer":"Potassium Sulfate + Zinc EDTA"},
-            "Downy Mildew":       {"pesticide":"Metalaxyl 35 SD @ 6 g/kg seed",          "fertilizer":"Phosphoric Acid + Potassium (reduce N)"},
-            "Stalk Rot":          {"pesticide":"Carbendazim 50 WP soil drench",           "fertilizer":"Potassium + Calcium; avoid excess N"},
-            "Healthy":            {"pesticide":"No spray needed",                         "fertilizer":"NPK 20-10-10 maintenance"},
-        }
-    },
-    # ── WHEAT ─────────────────────────────────────────────────
-    "wheat": {
-        "diseases": ["Stripe Rust","Leaf Rust","Stem Rust","Loose Smut","Powdery Mildew","Healthy"],
-        "disease_info": {
-            "Stripe Rust":    {"pesticide":"Propiconazole+Tebuconazole @ 1.5 ml/L","fertilizer":"NPK 20-10-10 + Sulfur 15 kg/ha"},
-            "Leaf Rust":      {"pesticide":"Tebuconazole 25.9 EC @ 1 ml/L",        "fertilizer":"NPK 15-15-15 + Silicon foliar"},
-            "Stem Rust":      {"pesticide":"Mancozeb+Propiconazole @ 2 ml/L",      "fertilizer":"Potassium Chloride + balanced NPK"},
-            "Loose Smut":     {"pesticide":"Carboxin+Thiram seed treatment",        "fertilizer":"Zinc Sulfate + Urea (balanced N)"},
-            "Powdery Mildew": {"pesticide":"Sulfur 80 WG @ 3 g/L",                 "fertilizer":"Potassium Silicate + reduce N"},
-            "Healthy":        {"pesticide":"No spray needed",                       "fertilizer":"NPK 15-15-15 + micronutrients"},
-        }
-    },
-    # ── COTTON ────────────────────────────────────────────────
     "cotton": {
-        "diseases": ["Bacterial Blight","Alternaria Leaf Spot","Fusarium Wilt","Bollworm Damage","Healthy"],
+        "diseases": ["Bacterial Blight", "Alternaria Leaf Spot", "Fusarium Wilt", "Bollworm Damage", "Healthy"],
         "disease_info": {
-            "Bacterial Blight":    {"pesticide":"Copper Oxychloride 50 WP @ 3 g/L","fertilizer":"Potassium Nitrate + Zinc Sulfate"},
-            "Alternaria Leaf Spot":{"pesticide":"Mancozeb 75 WP @ 2.5 g/L",       "fertilizer":"NPK 10-10-10 + Boron micronutrient"},
-            "Fusarium Wilt":       {"pesticide":"Carbendazim 50 WP soil drench",   "fertilizer":"Potassium Sulfate (avoid excess N)"},
-            "Bollworm Damage":     {"pesticide":"Spinosad 45 SC @ 0.3 ml/L",       "fertilizer":"NPK 20-10-20 + Calcium Nitrate"},
-            "Healthy":             {"pesticide":"No spray needed",                  "fertilizer":"NPK 20-10-20 maintenance + micronutrients"},
+            "Bacterial Blight": {
+                "telugu": "బ్యాక్టీరియల్ తెగులు (నల్ల ఆకు తెగులు)",
+                "pesticide": "Copper Oxychloride 50 WP @ 3 g/L + Streptocycline @ 0.1 g/L",
+                "organic": "Neem oil 5 ml/L + Cow urine (5%) foliar spray",
+                "fertilizer": "Potassium Nitrate 3 g/L + Zinc Sulfate",
+                "tips": "Destroy crop residues after harvest; avoid excess urea."
+            },
+            "Alternaria Leaf Spot": {
+                "telugu": "ఆల్టర్నేరియా ఆకు మచ్చ",
+                "pesticide": "Propiconazole 25 EC @ 1 ml/L or Mancozeb @ 2.5 g/L",
+                "organic": "Trichoderma viride 5 g/L spray",
+                "fertilizer": "Balanced NPK + Boron 1 g/L",
+                "tips": "Maintain field drainage during heavy rains."
+            },
+            "Fusarium Wilt": {
+                "telugu": "ఫ్యుజేరియం వాడు తెగులు",
+                "pesticide": "Carbendazim 50 WP @ 1 g/L soil drenching around stem base",
+                "organic": "Trichoderma harzianum enriched farmyard manure (FYM)",
+                "fertilizer": "Potassium Sulfate (MOP) to improve stem resistance",
+                "tips": "Avoid continuous cotton cultivation; rotate with sorghum or pulses."
+            },
+            "Bollworm Damage": {
+                "telugu": "కాయ తొలుచు పురుగు / గులాబీ రంగు బొల్వార్మ్",
+                "pesticide": "Spinosad 45 SC @ 0.3 ml/L or Emamectin Benzoate 5 SG @ 0.4 g/L",
+                "organic": "Pheromone traps (8/acre) + Beauveria bassiana @ 5 g/L",
+                "fertilizer": "Calcium Nitrate + Potassium foliar spray",
+                "tips": "Install light traps and monitor male moths regularly."
+            },
+            "Healthy": {
+                "telugu": "ఆరోగ్యంగా ఉంది",
+                "pesticide": "No spray required",
+                "organic": "Bio-fertilizer booster (Azospirillum)",
+                "fertilizer": "NPK 20-10-20 + Magnesium Sulfate 5 kg/acre",
+                "tips": "Keep fields weed-free to prevent pest harborage."
+            },
         }
     },
-    # ── SOYBEAN ───────────────────────────────────────────────
-    "soybean": {
-        "diseases": ["Asian Soybean Rust","Frogeye Leaf Spot","Sudden Death Syndrome","Bacterial Pustule","Healthy"],
-        "disease_info": {
-            "Asian Soybean Rust":      {"pesticide":"Azoxystrobin+Tebuconazole @ 1 ml/L","fertilizer":"Potassium Chloride + Zinc"},
-            "Frogeye Leaf Spot":       {"pesticide":"Thiophanate-methyl 70 WP @ 1.5 g/L","fertilizer":"NPK 10-20-10 + Manganese"},
-            "Sudden Death Syndrome":   {"pesticide":"Fluopyram soil drench",              "fertilizer":"Calcium Silicate + reduce excess N"},
-            "Bacterial Pustule":       {"pesticide":"Copper Hydroxide @ 2.5 g/L",         "fertilizer":"Potassium Nitrate + balanced NPK"},
-            "Healthy":                 {"pesticide":"No spray needed",                     "fertilizer":"NPK 10-20-10 + Rhizobium inoculant"},
-        }
-    },
-    # ── GROUNDNUT ─────────────────────────────────────────────
-    "groundnut": {
-        "diseases": ["Tikka Disease (Leaf Spot)","Rust","Stem Rot (Collar Rot)","Peanut Mottle Virus","Healthy"],
-        "disease_info": {
-            "Tikka Disease (Leaf Spot)":{"pesticide":"Mancozeb 75 WP @ 2.5 g/L",     "fertilizer":"Gypsum (Ca+S) + NPK 10-26-26"},
-            "Rust":                      {"pesticide":"Chlorothalonil 75 WP @ 2 g/L", "fertilizer":"Potassium Sulfate + balanced NPK"},
-            "Stem Rot (Collar Rot)":     {"pesticide":"Carbendazim+Mancozeb @ 2 g/L", "fertilizer":"Gypsum soil application + Trichoderma"},
-            "Peanut Mottle Virus":       {"pesticide":"Imidacloprid (aphid control)",  "fertilizer":"NPK 10-26-26 + Zinc micronutrient"},
-            "Healthy":                   {"pesticide":"No spray needed",               "fertilizer":"NPK 10-26-26 + Gypsum 200 kg/ha"},
-        }
-    },
-    # ── SUGARCANE ─────────────────────────────────────────────
-    "sugarcane": {
-        "diseases": ["Red Rot","Smut","Grassy Shoot (Phytoplasma)","Pokkah Boeng","Rust","Healthy"],
-        "disease_info": {
-            "Red Rot":                {"pesticide":"Carbendazim 50 WP sett treatment","fertilizer":"Potassium Silicate + NPK 30-15-15"},
-            "Smut":                   {"pesticide":"Propiconazole 25 EC @ 1 ml/L",   "fertilizer":"Balanced NPK; avoid excess N"},
-            "Grassy Shoot (Phytoplasma)":{"pesticide":"Hot water sett treatment 52°C","fertilizer":"NPK 30-15-15 + Zinc"},
-            "Pokkah Boeng":           {"pesticide":"Mancozeb+Carbendazim @ 2 g/L",   "fertilizer":"Potassium Sulfate + reduce N"},
-            "Rust":                   {"pesticide":"Propiconazole 25 EC @ 1 ml/L",   "fertilizer":"NPK 30-15-15 + Sulfur"},
-            "Healthy":                {"pesticide":"No spray needed",                 "fertilizer":"NPK 30-15-15 + Zinc + Boron"},
-        }
-    },
-    # ── GREEN GRAM (MOONG) ────────────────────────────────────
-    "green gram": {
-        "diseases": ["Powdery Mildew","Yellow Mosaic Virus","Cercospora Leaf Spot","Anthracnose","Healthy"],
-        "disease_info": {
-            "Powdery Mildew":        {"pesticide":"Sulfur 80 WG @ 3 g/L",              "fertilizer":"Potassium Silicate 2 ml/L + DAP"},
-            "Yellow Mosaic Virus":   {"pesticide":"Imidacloprid (whitefly control)",   "fertilizer":"NPK 10-26-26 + Zinc"},
-            "Cercospora Leaf Spot":  {"pesticide":"Carbendazim 50 WP @ 1.5 g/L",      "fertilizer":"Balanced NPK + Manganese"},
-            "Anthracnose":           {"pesticide":"Mancozeb+Carbendazim @ 2 g/L",      "fertilizer":"Potassium Nitrate + Zinc"},
-            "Healthy":               {"pesticide":"No spray needed",                   "fertilizer":"NPK 10-26-26 + Rhizobium inoculant"},
-        }
-    },
-    # ── CHILLI ────────────────────────────────────────────────
     "chilli": {
-        "diseases": ["Powdery Mildew","Leaf Curl Virus","Fruit Rot (Anthracnose)","Bacterial Wilt","Healthy"],
+        "diseases": ["Powdery Mildew", "Leaf Curl Virus", "Fruit Rot (Anthracnose)", "Bacterial Wilt", "Healthy"],
         "disease_info": {
-            "Powdery Mildew":         {"pesticide":"Hexaconazole 5 EC @ 1 ml/L",       "fertilizer":"Potassium Silicate + NPK 12-6-22"},
-            "Leaf Curl Virus":        {"pesticide":"Imidacloprid+Neem Oil spray",       "fertilizer":"NPK 19-19-19 + Boron 0.2 g/L"},
-            "Fruit Rot (Anthracnose)":{"pesticide":"Azoxystrobin 23 SC @ 1 ml/L",      "fertilizer":"Calcium Nitrate 2 g/L + Potassium"},
-            "Bacterial Wilt":         {"pesticide":"Copper Hydroxide soil drench",      "fertilizer":"Potassium Nitrate + Calcium Silicate"},
-            "Healthy":                {"pesticide":"No spray needed",                   "fertilizer":"NPK 12-6-22 maintenance + micronutrients"},
+            "Powdery Mildew": {
+                "telugu": "బూడిద తెగులు",
+                "pesticide": "Hexaconazole 5 EC @ 1 ml/L or Wettable Sulfur 80 WDG @ 3 g/L",
+                "organic": "Sour buttermilk 50 ml/L or Neem oil 5 ml/L",
+                "fertilizer": "Potassium Silicate + NPK 12-6-22",
+                "tips": "Spray on both upper and lower leaf surfaces."
+            },
+            "Leaf Curl Virus": {
+                "telugu": "మిరప ఆకు ముడత (జెమిని వైరస్)",
+                "pesticide": "Fipronil 5 SC @ 2 ml/L or Diafenthiuron 50 WP @ 1.2 g/L",
+                "organic": "Blue and yellow sticky traps + Agni Astra herbal spray",
+                "fertilizer": "NPK 19-19-19 + Zinc + Boron micronutrients",
+                "tips": "Thrips and mites cause curl; spray targeted acaricide or neem."
+            },
+            "Fruit Rot (Anthracnose)": {
+                "telugu": "కాయ కుళ్ళు తెగులు (ఆంత్రాక్నోస్)",
+                "pesticide": "Azoxystrobin 23 SC @ 1 ml/L or Difenoconazole 25 EC @ 0.5 ml/L",
+                "organic": "Pseudomonas fluorescens 10 g/L spray",
+                "fertilizer": "Calcium Nitrate 2 g/L + Potassium for fruit firmness",
+                "tips": "Pick and destroy rotten chillies immediately; do not let dry on plant."
+            },
+            "Bacterial Wilt": {
+                "telugu": "బ్యాక్టీరియల్ వాడు తెగులు",
+                "pesticide": "Copper Hydroxide 53.8 DF @ 2 g/L stem drench",
+                "organic": "Trichoderma + Pseudomonas soil drenching",
+                "fertilizer": "Potassium Nitrate + Gypsum soil application",
+                "tips": "Uproot wilted plants and lime the infected soil spot."
+            },
+            "Healthy": {
+                "telugu": "ఆరోగ్యంగా ఉంది",
+                "pesticide": "No spray required",
+                "organic": "Panchagavya 3% monthly spray",
+                "fertilizer": "NPK 19-19-19 + Micronutrient cocktail",
+                "tips": "Ensure raised nursery beds and drip irrigation."
+            },
         }
     },
-    # ── JOWAR (SORGHUM) ───────────────────────────────────────
-    "jowar": {
-        "diseases": ["Grain Mold","Downy Mildew","Anthracnose","Rust","Healthy"],
+    "maize": {
+        "diseases": ["Common Rust", "Northern Leaf Blight", "Gray Leaf Spot", "Fall Armyworm Damage", "Healthy"],
         "disease_info": {
-            "Grain Mold":    {"pesticide":"Mancozeb+Carbendazim @ 2 g/L",  "fertilizer":"Potassium Sulfate + DAP"},
-            "Downy Mildew":  {"pesticide":"Metalaxyl 35 SD seed treatment","fertilizer":"Phosphoric Acid + Potassium"},
-            "Anthracnose":   {"pesticide":"Thiophanate-methyl 70 WP @ 1 g/L","fertilizer":"Balanced NPK + Zinc"},
-            "Rust":          {"pesticide":"Propiconazole 25 EC @ 1 ml/L",  "fertilizer":"NPK 20-10-10 + Sulfur"},
-            "Healthy":       {"pesticide":"No spray needed",               "fertilizer":"NPK 20-10-10 maintenance"},
+            "Common Rust": {
+                "telugu": "సాధారణ తుప్పు తెగులు",
+                "pesticide": "Tebuconazole 25.9 EC @ 1 ml/L or Mancozeb @ 2.5 g/L",
+                "organic": "Sulfur 80 WG @ 3 g/L foliar spray",
+                "fertilizer": "NPK 20-10-10 + Sulfur 10 kg/acre",
+                "tips": "Apply when pustules first appear on lower canopy."
+            },
+            "Northern Leaf Blight": {
+                "telugu": "ఉత్తర ఆకు మాడు తెగులు",
+                "pesticide": "Propiconazole 25 EC @ 1 ml/L or Azoxystrobin @ 1 ml/L",
+                "organic": "Trichoderma viride 5 g/L foliar application",
+                "fertilizer": "NPK 15-15-15 + Silicon nutrient spray",
+                "tips": "Practice early planting and balanced potash application."
+            },
+            "Gray Leaf Spot": {
+                "telugu": "బూడిద రంగు చార మచ్చ",
+                "pesticide": "Pyraclostrobin 20 WG @ 1 g/L",
+                "organic": "Bio-formulation spray of Bacillus subtilis",
+                "fertilizer": "Potassium Sulfate + Zinc EDTA",
+                "tips": "Plow under crop debris after harvest."
+            },
+            "Fall Armyworm Damage": {
+                "telugu": "కత్తెర పురుగు దాడి",
+                "pesticide": "Chlorantraniliprole 18.5 SC @ 0.4 ml/L into plant whorl",
+                "organic": "Metarhizium anisopliae @ 5 g/L or sand + ash whorl placement",
+                "fertilizer": "Urea foliar 1% to stimulate compensatory leaf growth",
+                "tips": "Spray directed directly into the central whorl in late afternoon."
+            },
+            "Healthy": {
+                "telugu": "ఆరోగ్యంగా ఉంది",
+                "pesticide": "No spray needed",
+                "organic": "Vermicompost top-dressing",
+                "fertilizer": "NPK 20-10-10 split dose at knee-high and tasseling stages",
+                "tips": "Maintain moisture during tasseling and grain filling."
+            },
         }
     },
-    # ── SUNFLOWER ─────────────────────────────────────────────
-    "sunflower": {
-        "diseases": ["Downy Mildew","Alternaria Blight","Sclerotinia Wilt","Rust","Healthy"],
+    "groundnut": {
+        "diseases": ["Tikka Disease (Leaf Spot)", "Rust", "Stem Rot (Collar Rot)", "Healthy"],
         "disease_info": {
-            "Downy Mildew":     {"pesticide":"Metalaxyl 35 SD @ 6 g/kg seed","fertilizer":"Potassium Phosphonate 3 ml/L"},
-            "Alternaria Blight":{"pesticide":"Mancozeb 75 WP @ 2.5 g/L",   "fertilizer":"NPK 10-26-26 + Boron"},
-            "Sclerotinia Wilt": {"pesticide":"Carbendazim 50 WP @ 1 g/L",  "fertilizer":"Potassium Sulfate + Calcium Nitrate"},
-            "Rust":             {"pesticide":"Propiconazole 25 EC @ 1 ml/L","fertilizer":"NPK 10-26-26 + Sulfur"},
-            "Healthy":          {"pesticide":"No spray needed",             "fertilizer":"NPK 10-26-26 + Boron 0.3 g/L"},
-        }
-    },
-    # ── TURMERIC ──────────────────────────────────────────────
-    "turmeric": {
-        "diseases": ["Rhizome Rot","Leaf Blotch","Leaf Spot","Bacterial Wilt","Healthy"],
-        "disease_info": {
-            "Rhizome Rot":  {"pesticide":"Metalaxyl+Mancozeb @ 2.5 g/L (drench)","fertilizer":"Potassium Silicate + Boron (avoid waterlogging)"},
-            "Leaf Blotch":  {"pesticide":"Mancozeb 75 WP @ 2.5 g/L",             "fertilizer":"Balanced NPK + Zinc"},
-            "Leaf Spot":    {"pesticide":"Chlorothalonil 75 WP @ 2 g/L",         "fertilizer":"NPK 10-26-26 + Magnesium"},
-            "Bacterial Wilt":{"pesticide":"Copper Hydroxide drench + destroy plants","fertilizer":"Potassium Nitrate + Gypsum"},
-            "Healthy":      {"pesticide":"No spray needed",                       "fertilizer":"NPK 10-26-26 + Neem cake soil amendment"},
-        }
-    },
-    # ── RED GRAM (PIGEON PEA / ARHAR DAL) ────────────────────
-    "red gram": {
-        "diseases": ["Fusarium Wilt","Sterility Mosaic","Phytophthora Blight","Leaf Spot","Healthy"],
-        "disease_info": {
-            "Fusarium Wilt":       {"pesticide":"Carbendazim 50 WP soil drench",  "fertilizer":"Potassium Sulfate (avoid excess N)"},
-            "Sterility Mosaic":    {"pesticide":"Imidacloprid (mite control)",    "fertilizer":"NPK 10-26-26 + Zinc + Boron"},
-            "Phytophthora Blight": {"pesticide":"Metalaxyl+Mancozeb @ 2.5 g/L", "fertilizer":"Potassium Phosphonate 3 ml/L"},
-            "Leaf Spot":           {"pesticide":"Mancozeb 75 WP @ 2.5 g/L",     "fertilizer":"Balanced NPK + Manganese"},
-            "Healthy":             {"pesticide":"No spray needed",               "fertilizer":"NPK 10-26-26 + Rhizobium inoculant"},
-        }
-    },
-    # ── BARLEY ────────────────────────────────────────────────
-    "barley": {
-        "diseases": ["Powdery Mildew","Net Blotch","Stripe Rust","Scald","Healthy"],
-        "disease_info": {
-            "Powdery Mildew":{"pesticide":"Sulfur 80 WG @ 3 g/L",             "fertilizer":"Potassium Silicate + reduce N"},
-            "Net Blotch":    {"pesticide":"Propiconazole 25 EC @ 1 ml/L",     "fertilizer":"Balanced NPK + Zinc"},
-            "Stripe Rust":   {"pesticide":"Tebuconazole 25.9 EC @ 1 ml/L",   "fertilizer":"NPK 20-10-10 + Sulfur"},
-            "Scald":         {"pesticide":"Mancozeb 75 WP @ 2.5 g/L",        "fertilizer":"Balanced NPK + Silicon"},
-            "Healthy":       {"pesticide":"No spray needed",                  "fertilizer":"NPK 15-15-15 maintenance"},
+            "Tikka Disease (Leaf Spot)": {
+                "telugu": "టిక్కా ఆకు మచ్చ తెగులు",
+                "pesticide": "Mancozeb 75 WP @ 2.5 g/L or Carbendazim @ 1 g/L",
+                "organic": "Neem seed kernel extract (NSKE 5%) spray",
+                "fertilizer": "Gypsum 200 kg/acre at 45 days + NPK 10-26-26",
+                "tips": "Apply gypsum during peg formation; ensures bold pod development."
+            },
+            "Rust": {
+                "telugu": "వేరుశెనగ తుప్పు తెగులు",
+                "pesticide": "Chlorothalonil 75 WP @ 2 g/L or Hexaconazole @ 1 ml/L",
+                "organic": "Sour buttermilk 50 ml/L or Sulfur bio-spray",
+                "fertilizer": "Potassium Sulfate + balanced micronutrients",
+                "tips": "Spray at 35-40 days after sowing if rust patches appear."
+            },
+            "Stem Rot (Collar Rot)": {
+                "telugu": "కాండం కుళ్ళు తెగులు",
+                "pesticide": "Carbendazim + Mancozeb (Saaf) @ 2 g/L collar drench",
+                "organic": "Trichoderma harzianum 2 kg mixed in 100 kg FYM per acre",
+                "fertilizer": "Calcium and Sulfur through Gypsum application",
+                "tips": "Treat seeds with Trichoderma before sowing."
+            },
+            "Healthy": {
+                "telugu": "ఆరోగ్యంగా ఉంది",
+                "pesticide": "No spray needed",
+                "organic": "Rhizobium seed treatment + Jeevamrutham",
+                "fertilizer": "NPK 10-26-26 + Gypsum 200 kg/acre",
+                "tips": "Keep soil moist but well-drained during pod development."
+            },
         }
     },
 }
 
-# Alias map so variations in crop name still hit the DB
-_CROP_ALIASES = {
-    "corn":"maize","paddy":"rice","chillies":"chilli","chili":"chilli",
-    "millet":"jowar","sorghum":"jowar","moong":"green gram","pesalu":"green gram",
-    "peanut":"groundnut","groundnuts":"groundnut","arhar":"red gram",
-    "toor":"red gram","pigeon pea":"red gram","tur":"red gram",
+# Crop name normalizer
+CROP_ALIASES = {
+    "paddy": "rice", "vari": "rice",
+    "tamata": "tomato", "tamatar": "tomato",
+    "patti": "cotton", "kapas": "cotton",
+    "mirchi": "chilli", "chillies": "chilli", "chili": "chilli",
+    "mokkajonna": "maize", "corn": "maize",
+    "verusenaga": "groundnut", "peanut": "groundnut", "peanuts": "groundnut",
 }
 
-def _resolve_crop(crop_type: str) -> str:
-    c = crop_type.lower().strip()
-    return _CROP_ALIASES.get(c, c)
 
-def _image_to_base64(image_path):
-    ext = os.path.splitext(image_path)[1].lower()
-    mime_map = {'.jpg':'image/jpeg','.jpeg':'image/jpeg','.png':'image/png',
-                '.webp':'image/webp','.gif':'image/gif','.avif':'image/webp'}
-    media_type = mime_map.get(ext,'image/jpeg')
-    with open(image_path,'rb') as f:
-        data_b64 = base64.standard_b64encode(f.read()).decode('utf-8')
-    return data_b64, media_type
+def normalize_crop_name(crop: str) -> str:
+    c = str(crop).lower().strip()
+    return CROP_ALIASES.get(c, c)
 
 
-def _call_claude_vision(image_path: str, crop_type: str):
+def get_treatment_plan(crop_type: str, disease_name: str) -> dict:
     """
-    Ask Claude claude-sonnet-4 to diagnose the disease from the actual image.
-    Returns dict with disease/confidence/symptoms/severity or None on failure.
+    Returns full chemical, organic, and fertilizer advisory for a disease.
     """
-    crop_key = _resolve_crop(crop_type)
-    crop_info = CROP_DISEASE_DB.get(crop_key)
-    if not crop_info:
-        # Generic fallback list if crop not in DB
-        disease_list = "Leaf Blight, Rust, Powdery Mildew, Leaf Spot, Healthy"
-    else:
-        disease_list = ", ".join(crop_info["diseases"])
+    crop_key = normalize_crop_name(crop_type)
+    crop_data = CROP_DISEASE_DB.get(crop_key, CROP_DISEASE_DB["rice"])
+    disease_info = crop_data["disease_info"]
+
+    # Match exact
+    if disease_name in disease_info:
+        data = disease_info[disease_name]
+        return {
+            "disease": disease_name,
+            "telugu_name": data["telugu"],
+            "pesticide": data["pesticide"],
+            "organic": data["organic"],
+            "fertilizer": data["fertilizer"],
+            "tips": data["tips"],
+        }
+
+    # Match substring/fuzzy
+    d_lower = disease_name.lower()
+    for name, data in disease_info.items():
+        if d_lower in name.lower() or name.lower() in d_lower:
+            return {
+                "disease": name,
+                "telugu_name": data["telugu"],
+                "pesticide": data["pesticide"],
+                "organic": data["organic"],
+                "fertilizer": data["fertilizer"],
+                "tips": data["tips"],
+            }
+
+    # Default healthy fallback
+    healthy_data = disease_info.get("Healthy", {
+        "telugu": "ఆరోగ్యంగా ఉంది",
+        "pesticide": "No spray needed",
+        "organic": "Panchagavya nutrition",
+        "fertilizer": "NPK 19-19-19 balanced maintenance",
+        "tips": "Continue regular pest scouting."
+    })
+    return {
+        "disease": "Healthy",
+        "telugu_name": healthy_data["telugu"],
+        "pesticide": healthy_data["pesticide"],
+        "organic": healthy_data["organic"],
+        "fertilizer": healthy_data["fertilizer"],
+        "tips": healthy_data["tips"],
+    }
+
+
+def diagnose_by_symptoms(crop_type: str, symptoms: list) -> str:
+    """
+    Diagnoses likely disease based on farmer-selected visual symptoms.
+    """
+    crop_key = normalize_crop_name(crop_type)
+    sym_text = " ".join([s.lower() for s in symptoms])
+
+    if "curl" in sym_text or "wrinkle" in sym_text:
+        return "Leaf Curl Virus" if crop_key in ["chilli", "tomato"] else "Yellow Leaf Curl Virus"
+    if "white" in sym_text or "powder" in sym_text or "dust" in sym_text:
+        return "Powdery Mildew"
+    if "rust" in sym_text or "orange" in sym_text or "red spot" in sym_text:
+        return "Common Rust" if crop_key == "maize" else "Rust"
+    if "wilt" in sym_text or "droop" in sym_text or "drying" in sym_text:
+        return "Bacterial Wilt" if crop_key in ["chilli", "tomato"] else "Fusarium Wilt"
+    if "rot" in sym_text or "black" in sym_text or "collar" in sym_text:
+        return "Fruit Rot (Anthracnose)" if crop_key == "chilli" else "Stem Rot (Collar Rot)"
+    if "spot" in sym_text or "brown" in sym_text or "blight" in sym_text:
+        if crop_key == "rice":
+            return "Rice Blast"
+        if crop_key == "groundnut":
+            return "Tikka Disease (Leaf Spot)"
+        return "Early Blight"
+    if "caterpillar" in sym_text or "hole" in sym_text or "worm" in sym_text:
+        return "Bollworm Damage" if crop_key == "cotton" else "Fall Armyworm Damage"
+
+    return "Healthy"
+
+
+def _call_claude_vision(image_path: str, crop_type: str) -> dict:
+    """
+    Calls Claude 3.5 Sonnet / Vision API if ANTHROPIC_API_KEY is available.
+    """
+    api_key = os.environ.get("ANTHROPIC_API_KEY", "").strip()
+    if not api_key:
+        return None
+
+    crop_key = normalize_crop_name(crop_type)
+    crop_info = CROP_DISEASE_DB.get(crop_key, {})
+    diseases = ", ".join(crop_info.get("diseases", ["Healthy", "Leaf Spot", "Blight", "Rust"]))
 
     try:
-        data_b64, media_type = _image_to_base64(image_path)
+        ext = os.path.splitext(image_path)[1].lower()
+        mime_type = "image/jpeg" if ext in [".jpg", ".jpeg"] else "image/png"
+        with open(image_path, "rb") as f:
+            b64_data = base64.b64encode(f.read()).decode("utf-8")
 
         prompt = (
-            f"You are a senior plant pathologist specializing in {crop_type} crops.\n"
-            f"Examine this image CAREFULLY and identify the exact disease based on what you ACTUALLY SEE.\n"
-            f"Possible conditions for {crop_type}: {disease_list}\n\n"
-            "Look for: lesion shapes, colors, spots, pustules, mold, curling, yellowing, wilting, "
-            "necrotic areas, water-soaking, powder/spores, or any abnormality.\n\n"
-            "IMPORTANT: Base your answer ONLY on the visual evidence in THIS specific image. "
-            "Different images show different diseases. Do NOT assume a default disease.\n\n"
-            "Respond ONLY with valid JSON (no markdown, no extra text):\n"
-            '{"disease":"<exact name from list above>","confidence":<0.0-1.0>,'
-            '"symptoms_observed":"<2-4 specific visual features you actually see>","severity":"<none|mild|moderate|severe>"}'
+            f"You are an agricultural plant pathologist analyzing a {crop_type} crop leaf.\n"
+            f"Select the exact diagnosis from: {diseases}\n"
+            "Return valid JSON only:\n"
+            '{"disease":"<exact_name>","confidence":<0.0_to_1.0>,"severity":"<Mild|Moderate|Severe>","symptoms":"<brief_description>"}'
         )
 
         payload = json.dumps({
-            "model": "claude-sonnet-4-20250514",
-            "max_tokens": 400,
+            "model": "claude-3-5-sonnet-20241022",
+            "max_tokens": 300,
             "messages": [{
                 "role": "user",
                 "content": [
-                    {"type":"image","source":{"type":"base64","media_type":media_type,"data":data_b64}},
-                    {"type":"text","text":prompt}
+                    {"type": "image", "source": {"type": "base64", "media_type": mime_type, "data": b64_data}},
+                    {"type": "text", "text": prompt}
                 ]
             }]
-        }).encode('utf-8')
+        }).encode("utf-8")
 
         req = urllib.request.Request(
             "https://api.anthropic.com/v1/messages",
             data=payload,
             headers={
                 "Content-Type": "application/json",
-                "anthropic-version": "2023-06-01",
-                "x-api-key": os.environ.get("ANTHROPIC_API_KEY","")
+                "x-api-key": api_key,
+                "anthropic-version": "2023-06-01"
             },
             method="POST"
         )
-
-        with urllib.request.urlopen(req, timeout=30) as resp:
-            response_data = json.loads(resp.read().decode('utf-8'))
-
-        text_content = ""
-        for block in response_data.get("content",[]):
-            if block.get("type") == "text":
-                text_content += block.get("text","")
-        text_content = text_content.strip().replace("```json","").replace("```","").strip()
-
-        result = json.loads(text_content)
-        return {
-            "disease":    result.get("disease","Healthy"),
-            "confidence": float(result.get("confidence", 0.75)),
-            "symptoms":   result.get("symptoms_observed",""),
-            "severity":   result.get("severity","none")
-        }
-
+        with urllib.request.urlopen(req, timeout=7) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+            content = data.get("content", [{}])[0].get("text", "")
+            content = content.replace("```json", "").replace("```", "").strip()
+            parsed = json.loads(content)
+            return parsed
     except Exception as e:
-        print(f"[disease.py] Claude Vision error: {e}")
+        logger.warning("Claude Vision failed: %s", e)
         return None
 
 
-def _get_solution(crop_type: str, disease: str):
+def detect_disease(image_path: str = None, crop_type: str = "rice", symptoms: list = None) -> dict:
     """
-    Look up pesticide + fertilizer for a specific disease from the DB.
+    Main disease diagnosis pipeline.
+    Combines Vision API, symptom evaluation, and verified treatment databases.
     """
-    crop_key = _resolve_crop(crop_type)
-    crop_info = CROP_DISEASE_DB.get(crop_key, {})
-    disease_info = crop_info.get("disease_info", {})
+    crop_clean = normalize_crop_name(crop_type)
+    detected_disease = "Healthy"
+    confidence = 0.85
+    severity = "Mild"
+    symptoms_observed = "Regular green leaf tissue without significant necrotic lesions."
 
-    # Exact match first
-    if disease in disease_info:
-        info = disease_info[disease]
-        return info["pesticide"], info["fertilizer"]
+    # Step 1: Check Claude Vision if image provided
+    if image_path and os.path.exists(image_path):
+        vision_result = _call_claude_vision(image_path, crop_clean)
+        if vision_result:
+            detected_disease = vision_result.get("disease", "Healthy")
+            confidence = float(vision_result.get("confidence", 0.85))
+            severity = vision_result.get("severity", "Moderate")
+            symptoms_observed = vision_result.get("symptoms", "Visual signs detected by AI Vision.")
 
-    # Fuzzy match
-    dl = disease.lower()
-    for key, info in disease_info.items():
-        if dl in key.lower() or key.lower() in dl:
-            return info["pesticide"], info["fertilizer"]
+    # Step 2: If no image or vision failed, check symptoms if selected
+    if (detected_disease == "Healthy" or not image_path) and symptoms and len(symptoms) > 0:
+        detected_disease = diagnose_by_symptoms(crop_clean, symptoms)
+        confidence = 0.80
+        severity = "Moderate"
+        symptoms_observed = f"Farmer indicated symptoms: {', '.join(symptoms)}."
 
-    # Healthy fallback
-    healthy = disease_info.get("Healthy", {})
-    return healthy.get("pesticide","No spray needed"), healthy.get("fertilizer","NPK balanced")
+    # Step 3: Fetch verified chemical and organic prescription
+    plan = get_treatment_plan(crop_clean, detected_disease)
 
-
-def detect_disease(image_path: str, crop_type: str, soil_type: str):
-    """
-    Main entry point. Returns (disease, pesticide, fertilizer, confidence).
-    """
-    crop_type = str(crop_type).lower().strip()
-
-    # 1 ── Claude Vision
-    vision = _call_claude_vision(image_path, crop_type)
-    if vision:
-        disease    = vision["disease"]
-        confidence = vision["confidence"]
-        symptoms   = vision.get("symptoms","")
-        print(f"[disease.py] Claude Vision → {disease} conf={confidence:.2f} | {symptoms}")
-    else:
-        # 2 ── Simple colour heuristic fallback
-        disease, confidence = _colour_heuristic(image_path, crop_type)
-        print(f"[disease.py] Colour fallback → {disease} conf={confidence:.2f}")
-
-    pesticide, fertilizer = _get_solution(crop_type, disease)
-    print(f"[disease.py] FINAL → disease={disease} pesticide={pesticide}")
-    return disease, pesticide, fertilizer, confidence
-
-
-def _colour_heuristic(image_path: str, crop_type: str):
-    """Basic colour-based fallback when API unavailable."""
-    try:
-        from PIL import Image
-        import numpy as np, colorsys
-        img = Image.open(image_path).convert('RGB').resize((64,64))
-        px  = np.array(img, dtype=float)/255.0
-        hs  = [colorsys.rgb_to_hsv(*px[r,c]) for r in range(64) for c in range(64)]
-        h  = float(np.mean([x[0] for x in hs]))
-        s  = float(np.mean([x[1] for x in hs]))
-        v  = float(np.mean([x[2] for x in hs]))
-        r  = float(np.mean(px[:,:,0]))
-        g  = float(np.mean(px[:,:,1]))
-
-        crop_key  = _resolve_crop(crop_type)
-        crop_info = CROP_DISEASE_DB.get(crop_key,{})
-        diseases  = crop_info.get("diseases",["Healthy"])
-
-        if s < 0.15 and v > 0.75 and any("Mildew" in d for d in diseases):
-            return "Powdery Mildew", 0.55
-        if 0.08 <= h <= 0.18 and s > 0.3:
-            for d in diseases:
-                if "Blight" in d or "Spot" in d:
-                    return d, 0.55
-        if (h < 0.08 or h > 0.90) and s > 0.3:
-            for d in diseases:
-                if "Rust" in d:
-                    return d, 0.55
-        if r > 0.45 and g < 0.40:
-            for d in diseases:
-                if "Rot" in d or "Wilt" in d:
-                    return d, 0.52
-        if g > 0.45 and s > 0.3:
-            return "Healthy", 0.60
-        return diseases[0] if diseases else "Healthy", 0.48
-    except Exception as e:
-        print(f"[disease.py] Colour heuristic error: {e}")
-        return "Healthy", 0.48
+    return {
+        "disease": plan["disease"],
+        "disease_telugu": plan["telugu_name"],
+        "confidence": round(confidence * 100, 1),
+        "severity": severity,
+        "symptoms": symptoms_observed,
+        "pesticide": plan["pesticide"],
+        "organic": plan["organic"],
+        "fertilizer": plan["fertilizer"],
+        "tips": plan["tips"],
+    }

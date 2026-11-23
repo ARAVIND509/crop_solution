@@ -1,0 +1,15 @@
+version: '3.8'
+
+services:
+  web:
+    build: .
+    container_name: kisanai_web
+    ports:
+      - "8000:8000"
+    environment:
+      - PORT=8000
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+    volumes:
+      - ./static/uploads:/app/static/uploads
+      - ./static/audio:/app/static/audio
+    restart: unless-stopped

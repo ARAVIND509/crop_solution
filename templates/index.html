@@ -1,364 +1,805 @@
 <!DOCTYPE html>
 <html lang="te">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>పంట సహాయకుడు – Crop AI Assistant</title>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Telugu:wght@400;600;700&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
-<style>
-*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
-:root{
-  --g1:#1a5c30;--g2:#27863f;--g3:#4caf50;--g4:#a5d6a7;--g5:#e8f5e9;
-  --gold:#f9a825;--gold2:#ffd54f;--brown:#4e342e;--cream:#fffde7;
-  --text:#1b2c1b;--muted:#5a7a5a;
-  --shadow:0 8px 32px rgba(27,92,48,.18);--r:18px;
-}
-html{scroll-behavior:smooth}
-body{font-family:'Poppins',sans-serif;background:var(--g5);color:var(--text);min-height:100vh;overflow-x:hidden;}
-.bg{position:fixed;inset:0;z-index:0;
-  background:radial-gradient(ellipse 70% 50% at 10% 5%,rgba(76,175,80,.22),transparent 60%),
-    radial-gradient(ellipse 60% 60% at 90% 90%,rgba(165,214,167,.28),transparent 60%),
-    radial-gradient(ellipse 50% 40% at 55% 35%,rgba(249,168,37,.06),transparent 60%),
-    linear-gradient(160deg,#e8f5e9 0%,#f1f8e9 50%,#e8f5e9 100%);}
-.leaf{position:fixed;font-size:26px;opacity:.12;animation:drift linear infinite;pointer-events:none;z-index:0;}
-.leaf:nth-child(1){left:4%;animation-duration:19s;animation-delay:0s;}
-.leaf:nth-child(2){left:22%;animation-duration:23s;animation-delay:4s;font-size:18px;}
-.leaf:nth-child(3){left:42%;animation-duration:17s;animation-delay:7s;font-size:32px;}
-.leaf:nth-child(4){left:68%;animation-duration:21s;animation-delay:2s;}
-.leaf:nth-child(5){left:85%;animation-duration:25s;animation-delay:9s;font-size:20px;}
-@keyframes drift{0%{transform:translateY(-60px) rotate(0deg);}100%{transform:translateY(110vh) rotate(360deg);}}
-.wrap{position:relative;z-index:1;display:flex;flex-direction:column;min-height:100vh;}
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>కిసాన్ AI – Smart Crop Doctor & Yield Advisor</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Telugu:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --primary: #0f5132;
+      --primary-light: #198754;
+      --primary-dark: #0a3622;
+      --accent: #e67e22;
+      --accent-gold: #f1c40f;
+      --bg-gradient: linear-gradient(135deg, #f4fbf7 0%, #e8f5e9 50%, #edf7ed 100%);
+      --card-bg: rgba(255, 255, 255, 0.95);
+      --card-border: rgba(25, 135, 84, 0.15);
+      --text-main: #14281d;
+      --text-muted: #527361;
+      --radius-lg: 20px;
+      --radius-md: 12px;
+      --shadow-sm: 0 4px 12px rgba(15, 81, 50, 0.06);
+      --shadow-md: 0 10px 30px rgba(15, 81, 50, 0.12);
+      --shadow-lg: 0 20px 45px rgba(15, 81, 50, 0.16);
+    }
 
-/* HEADER */
-header{background:linear-gradient(135deg,var(--g1),var(--g2));padding:16px 28px;
-  display:flex;align-items:center;gap:14px;box-shadow:0 4px 20px rgba(27,92,48,.4);}
-.logo{width:50px;height:50px;border-radius:14px;background:linear-gradient(135deg,var(--gold),var(--gold2));
-  display:flex;align-items:center;justify-content:center;font-size:24px;
-  box-shadow:0 4px 12px rgba(249,168,37,.4);flex-shrink:0;}
-.brand-name{font-family:'Noto Sans Telugu',sans-serif;font-size:20px;color:#fff;font-weight:700;line-height:1.2;}
-.brand-sub{font-size:11px;color:rgba(255,255,255,.7);margin-top:1px;letter-spacing:.05em;}
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Plus Jakarta Sans', 'Noto Sans Telugu', sans-serif;
+      background: var(--bg-gradient);
+      color: var(--text-main);
+      min-height: 100vh;
+      line-height: 1.5;
+    }
 
-/* HERO */
-.hero{background:linear-gradient(135deg,var(--g1) 0%,#2e7d32 45%,var(--g2) 100%);
-  padding:44px 28px 52px;text-align:center;position:relative;overflow:hidden;}
-.hero::before{content:"🌾";font-size:130px;opacity:.06;position:absolute;right:-15px;top:-15px;
-  animation:sway 4s ease-in-out infinite;}
-@keyframes sway{0%,100%{transform:rotate(-5deg);}50%{transform:rotate(5deg);}}
-.hero-tag{display:inline-flex;align-items:center;gap:8px;background:rgba(255,255,255,.15);
-  border:1px solid rgba(255,255,255,.3);border-radius:100px;padding:7px 18px;
-  font-size:12px;color:rgba(255,255,255,.9);font-weight:500;letter-spacing:.05em;margin-bottom:18px;}
-.hero-tag span{width:7px;height:7px;background:var(--gold);border-radius:50%;animation:blink 1.6s ease-in-out infinite;}
-@keyframes blink{0%,100%{opacity:1;}50%{opacity:.3;}}
-.hero h2{font-family:'Noto Sans Telugu',sans-serif;font-size:clamp(22px,5vw,36px);
-  color:#fff;font-weight:700;margin-bottom:10px;line-height:1.25;}
-.hero h2 em{font-style:normal;color:var(--gold2);}
-.hero p{font-size:15px;color:rgba(255,255,255,.8);max-width:480px;margin:0 auto 28px;line-height:1.7;}
-.hero-stats{display:flex;justify-content:center;gap:32px;flex-wrap:wrap;}
-.stat .stat-n{font-size:26px;font-weight:700;color:var(--gold2);}
-.stat .stat-l{font-size:11px;color:rgba(255,255,255,.65);margin-top:2px;letter-spacing:.04em;}
+    /* Top Navigation Bar */
+    header {
+      background: rgba(15, 81, 50, 0.95);
+      backdrop-filter: blur(12px);
+      color: #fff;
+      padding: 14px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      box-shadow: 0 4px 20px rgba(10, 54, 34, 0.3);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand-icon {
+      font-size: 28px;
+      background: rgba(255, 255, 255, 0.15);
+      width: 46px;
+      height: 46px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+    }
+    .brand-title {
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+    .brand-subtitle {
+      font-size: 11px;
+      opacity: 0.85;
+      font-weight: 500;
+    }
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .lang-toggle {
+      background: rgba(255, 255, 255, 0.18);
+      border: 1.5px solid rgba(255, 255, 255, 0.35);
+      color: #fff;
+      padding: 6px 14px;
+      border-radius: 50px;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s;
+    }
+    .lang-toggle:hover {
+      background: rgba(255, 255, 255, 0.3);
+    }
 
-/* OPTIONAL HINT BANNER */
-.opt-banner{
-  background:linear-gradient(90deg,rgba(249,168,37,.12),rgba(76,175,80,.1));
-  border:1.5px solid rgba(249,168,37,.35);border-radius:12px;
-  margin:22px 22px 0;padding:12px 18px;
-  display:flex;align-items:center;gap:12px;
-}
-.opt-banner .oi{font-size:22px;flex-shrink:0;}
-.opt-banner p{font-size:13px;color:var(--brown);line-height:1.5;}
-.opt-banner strong{font-weight:700;}
+    /* Hero Banner */
+    .hero {
+      text-align: center;
+      padding: 36px 20px 24px;
+      max-width: 900px;
+      margin: 0 auto;
+    }
+    .hero-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: #e8f5e9;
+      color: var(--primary);
+      border: 1px solid #c8e6c9;
+      padding: 6px 16px;
+      border-radius: 50px;
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 14px;
+      box-shadow: var(--shadow-sm);
+    }
+    .hero h1 {
+      font-size: clamp(26px, 4.5vw, 38px);
+      font-weight: 800;
+      color: var(--primary-dark);
+      margin-bottom: 10px;
+      line-height: 1.25;
+    }
+    .hero p {
+      font-size: 15px;
+      color: var(--text-muted);
+      max-width: 620px;
+      margin: 0 auto;
+    }
 
-/* FORM */
-.form-wrap{max-width:800px;margin:22px auto 60px;padding:0 18px;}
-.form-card{background:rgba(255,255,255,.93);backdrop-filter:blur(16px);
-  border:1.5px solid rgba(76,175,80,.18);border-radius:var(--r);
-  box-shadow:var(--shadow);overflow:hidden;}
+    /* Weather Quick Strip */
+    .weather-strip {
+      max-width: 860px;
+      margin: 0 auto 20px;
+      padding: 0 16px;
+    }
+    .weather-card {
+      background: linear-gradient(90deg, #e8f5e9 0%, #ffffff 100%);
+      border: 1.5px solid #c8e6c9;
+      border-radius: var(--radius-md);
+      padding: 12px 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      box-shadow: var(--shadow-sm);
+    }
+    .weather-location {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      color: var(--primary);
+      font-size: 14px;
+    }
+    .weather-metrics {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      font-size: 13px;
+      color: var(--text-main);
+    }
+    .metric-badge {
+      background: #fff;
+      padding: 4px 10px;
+      border-radius: 8px;
+      border: 1px solid #dcdcdc;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 600;
+    }
+    .btn-weather-auto {
+      background: var(--primary-light);
+      color: #fff;
+      border: none;
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: background 0.2s;
+    }
+    .btn-weather-auto:hover {
+      background: var(--primary);
+    }
 
-.sec-head{background:linear-gradient(90deg,var(--g5),rgba(255,255,255,.7));
-  padding:18px 26px 14px;border-bottom:1px solid rgba(76,175,80,.12);
-  display:flex;align-items:center;gap:12px;}
-.sec-head .ico{font-size:22px;}
-.sec-head h3{font-size:15px;font-weight:700;color:var(--g1);}
-.sec-head p{font-size:12px;color:var(--muted);margin-top:2px;}
+    /* Main Container */
+    .main-wrap {
+      max-width: 860px;
+      margin: 0 auto 60px;
+      padding: 0 16px;
+    }
+    .form-card {
+      background: var(--card-bg);
+      border-radius: var(--radius-lg);
+      border: 1px solid var(--card-border);
+      box-shadow: var(--shadow-md);
+      overflow: hidden;
+    }
 
-.form-body{padding:22px 26px;}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
-@media(max-width:560px){.grid2{grid-template-columns:1fr;}}
+    /* Section Headers */
+    .section-title {
+      padding: 18px 24px;
+      background: linear-gradient(90deg, #f0fdf4 0%, #ffffff 100%);
+      border-bottom: 1px solid rgba(25, 135, 84, 0.12);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .section-icon {
+      font-size: 24px;
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      background: #e8f5e9;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .section-title h3 {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--primary);
+    }
+    .section-title p {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
 
-.field{display:flex;flex-direction:column;gap:5px;}
-.field label{font-size:13px;font-weight:600;color:var(--g1);display:flex;align-items:center;gap:6px;}
-.opt-tag{font-size:10px;font-weight:600;background:#fff3e0;color:#e65100;
-  padding:2px 7px;border-radius:100px;letter-spacing:.04em;}
-.field input,.field select{
-  padding:11px 14px;border:1.5px solid #c8e6c9;border-radius:10px;
-  background:#f9fff9;color:var(--text);font-size:15px;
-  font-family:'Poppins',sans-serif;transition:all .2s;}
-.field input:focus,.field select:focus{
-  outline:none;border-color:var(--g3);background:#fff;
-  box-shadow:0 0 0 3px rgba(76,175,80,.15);}
-.field input::placeholder{color:#aaa;}
-.field .hint{font-size:11px;color:var(--muted);}
+    .form-content {
+      padding: 24px;
+    }
 
-/* CROP CHIPS */
-.chip-wrap{padding:0 26px;margin-bottom:4px;}
-.chip-wrap h4{font-size:11px;font-weight:700;color:var(--muted);letter-spacing:.07em;
-  text-transform:uppercase;margin-bottom:10px;}
-.chips{display:flex;flex-wrap:wrap;gap:7px;}
-.chip{background:var(--g5);border:1.5px solid #c8e6c9;border-radius:100px;
-  font-size:12px;padding:5px 13px;cursor:pointer;color:var(--g1);font-weight:500;
-  transition:all .15s;font-family:'Noto Sans Telugu',sans-serif;}
-.chip:hover,.chip.active{background:var(--g3);color:#fff;border-color:var(--g3);}
+    /* Form Grids */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+      margin-bottom: 20px;
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 18px;
+      margin-bottom: 20px;
+    }
+    @media (max-width: 640px) {
+      .grid-2, .grid-3 { grid-template-columns: 1fr; }
+    }
 
-/* UPLOAD */
-.upload-wrap{padding:0 26px 22px;}
-.upload-box{border:2.5px dashed #a5d6a7;border-radius:14px;padding:28px 20px;
-  text-align:center;cursor:pointer;transition:all .2s;background:var(--g5);}
-.upload-box:hover{border-color:var(--g2);background:#f0faf0;}
-.upload-box.has-file{border-color:var(--g2);background:#e8f8ea;border-style:solid;}
-.upload-ico{font-size:40px;margin-bottom:8px;}
-.upload-box p{font-size:14px;font-weight:600;color:var(--g1);margin-bottom:3px;}
-.upload-box small{font-size:12px;color:var(--muted);}
-#fileInput{display:none;}
-#previewImg{max-width:100%;max-height:170px;object-fit:contain;border-radius:10px;margin-top:10px;display:none;}
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .form-label {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .form-label .badge-req {
+      background: #ffebee;
+      color: #c62828;
+      font-size: 10px;
+      padding: 1px 6px;
+      border-radius: 4px;
+    }
+    .form-control {
+      padding: 12px 14px;
+      border-radius: 10px;
+      border: 1.5px solid #c8e6c9;
+      background: #fdfdfd;
+      font-size: 14px;
+      font-family: inherit;
+      color: var(--text-main);
+      transition: all 0.2s;
+    }
+    .form-control:focus {
+      outline: none;
+      border-color: var(--primary-light);
+      background: #fff;
+      box-shadow: 0 0 0 3px rgba(25, 135, 84, 0.15);
+    }
+    .field-hint {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
 
-/* SUBMIT */
-.submit-wrap{padding:0 26px 26px;}
-.btn-submit{
-  width:100%;background:linear-gradient(135deg,var(--g1),var(--g2));
-  color:#fff;font-size:16px;font-weight:700;padding:16px;border:none;
-  border-radius:12px;cursor:pointer;font-family:'Poppins',sans-serif;
-  box-shadow:0 6px 24px rgba(39,134,63,.35);transition:all .25s;
-  display:flex;align-items:center;justify-content:center;gap:10px;}
-.btn-submit:hover{transform:translateY(-2px);box-shadow:0 10px 32px rgba(39,134,63,.42);}
-.btn-submit:active{transform:translateY(0);}
+    /* Drag & Drop File Upload Zone */
+    .upload-box {
+      border: 2px dashed #81c784;
+      border-radius: var(--radius-md);
+      padding: 24px 16px;
+      text-align: center;
+      background: #f9fffb;
+      cursor: pointer;
+      position: relative;
+      transition: all 0.2s;
+      margin-bottom: 20px;
+    }
+    .upload-box:hover, .upload-box.dragover {
+      border-color: var(--primary);
+      background: #f0fdf4;
+    }
+    .upload-icon {
+      font-size: 40px;
+      margin-bottom: 8px;
+    }
+    .upload-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--primary);
+      margin-bottom: 4px;
+    }
+    .upload-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+    .file-input {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+      width: 100%;
+      height: 100%;
+    }
+    .preview-container {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      padding: 12px;
+      background: #fff;
+      border-radius: 10px;
+      border: 1px solid #c8e6c9;
+      margin-top: 10px;
+    }
+    .preview-img {
+      width: 72px;
+      height: 72px;
+      object-fit: cover;
+      border-radius: 8px;
+      border: 1px solid #e0e0e0;
+    }
+    .preview-info {
+      text-align: left;
+      font-size: 13px;
+    }
+    .btn-remove-img {
+      background: #ffebee;
+      color: #c62828;
+      border: none;
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      margin-top: 4px;
+    }
 
-/* LOADING */
-.loading-overlay{display:none;position:fixed;inset:0;z-index:999;
-  background:rgba(27,92,48,.78);backdrop-filter:blur(4px);
-  flex-direction:column;align-items:center;justify-content:center;gap:22px;}
-.loading-overlay.show{display:flex;}
-.spinner{width:60px;height:60px;border:5px solid rgba(255,255,255,.25);
-  border-top-color:#fff;border-radius:50%;animation:spin .8s linear infinite;}
-@keyframes spin{to{transform:rotate(360deg);}}
-.loading-text{font-size:18px;font-weight:600;color:#fff;
-  font-family:'Noto Sans Telugu',sans-serif;text-align:center;}
-.loading-sub{font-size:13px;color:rgba(255,255,255,.7);}
+    /* Symptom Tags */
+    .symptoms-cloud {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 6px;
+      margin-bottom: 20px;
+    }
+    .symptom-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #f1f8e9;
+      border: 1.5px solid #dcedc8;
+      padding: 8px 14px;
+      border-radius: 50px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      user-select: none;
+      transition: all 0.2s;
+    }
+    .symptom-chip input {
+      display: none;
+    }
+    .symptom-chip.checked {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary-dark);
+    }
 
-footer{background:var(--g1);color:rgba(255,255,255,.65);text-align:center;
-  font-size:12px;padding:14px;margin-top:auto;}
-</style>
+    /* Range slider */
+    .slider-container {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .range-val {
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--primary);
+      min-width: 40px;
+    }
+
+    /* Submit CTA Button */
+    .submit-wrap {
+      padding: 20px 24px;
+      background: #f9fffb;
+      border-top: 1px solid rgba(25, 135, 84, 0.12);
+      text-align: center;
+    }
+    .btn-submit {
+      background: linear-gradient(135deg, var(--primary) 0%, var(--primary-light) 100%);
+      color: #fff;
+      border: none;
+      padding: 16px 36px;
+      border-radius: 50px;
+      font-size: 17px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 6px 20px rgba(25, 135, 84, 0.35);
+      transition: all 0.25s;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .btn-submit:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 25px rgba(25, 135, 84, 0.45);
+    }
+    .btn-submit:active {
+      transform: translateY(0);
+    }
+
+    /* Footer */
+    footer {
+      text-align: center;
+      padding: 24px;
+      font-size: 12px;
+      color: var(--text-muted);
+      border-top: 1px solid rgba(25, 135, 84, 0.1);
+    }
+  </style>
 </head>
 <body>
-<div class="bg"></div>
-<div class="leaf">🍃</div><div class="leaf">🌿</div><div class="leaf">🍀</div>
-<div class="leaf">🌱</div><div class="leaf">🍃</div>
 
-<!-- LOADING -->
-<div class="loading-overlay" id="loadingOverlay">
-  <div class="spinner"></div>
-  <div class="loading-text">🌾 AI విశ్లేషిస్తోంది…</div>
-  <div class="loading-sub">Analyzing with AI, please wait…</div>
-</div>
-
-<div class="wrap">
-<header>
-  <div class="logo">🌾</div>
-  <div>
-    <div class="brand-name">పంట సహాయకుడు</div>
-    <div class="brand-sub">CROP AI ASSISTANT • AI పంట విశ్లేషణ</div>
-  </div>
-</header>
-
-<!-- HERO -->
-<div class="hero">
-  <div class="hero-tag"><span></span> AI-Powered Crop Intelligence</div>
-  <h2>మీ పంటకు <em>తెలివైన సలహా</em></h2>
-  <p>పంట దిగుబడి అంచనా · వ్యాధి గుర్తింపు · ఎరువు సిఫారసు<br>
-     Yield Prediction · Disease Detection · Fertilizer Advice</p>
-  <div class="hero-stats">
-    <div class="stat"><div class="stat-n">15+</div><div class="stat-l">పంటలు / Crops</div></div>
-    <div class="stat"><div class="stat-n">AI</div><div class="stat-l">Disease Detection</div></div>
-    <div class="stat"><div class="stat-n">తెలుగు</div><div class="stat-l">Full Support</div></div>
-  </div>
-</div>
-
-<!-- OPTIONAL FIELDS HINT -->
-<div class="opt-banner">
-  <div class="oi">💡</div>
-  <p><strong>అన్ని ఫీల్డ్‌లు నమోదు చేయడం తప్పనిసరి కాదు!</strong><br>
-  మీరు ఏదైనా ఖాళీగా వదిలితే, AI సగటు విలువలతో అంచనా వేస్తుంది •
-  Fields marked Optional can be left blank — AI will use average values automatically.</p>
-</div>
-
-<div class="form-wrap">
-<form class="form-card" method="POST" action="/predict" enctype="multipart/form-data" onsubmit="showLoading()">
-
-  <!-- SECTION 1 -->
-  <div class="sec-head">
-    <div class="ico">🌱</div>
-    <div>
-      <h3>పంట వివరాలు – Crop Details</h3>
-      <p>మీ పంట మరియు నేల రకం ఎంచుకోండి (Required)</p>
-    </div>
-  </div>
-  <div class="form-body">
-    <div class="chip-wrap" style="padding:0;margin-bottom:14px;">
-      <h4>వేగంగా ఎంచుకోండి / Quick Select</h4>
-      <div class="chips" id="cropChips">
-        <div class="chip" onclick="selectCrop('rice')">వరి 🌾</div>
-        <div class="chip" onclick="selectCrop('tomato')">టమాటా 🍅</div>
-        <div class="chip" onclick="selectCrop('potato')">బంగాళాదుంప 🥔</div>
-        <div class="chip" onclick="selectCrop('maize')">మొక్కజొన్న 🌽</div>
-        <div class="chip" onclick="selectCrop('wheat')">గోధుమ</div>
-        <div class="chip" onclick="selectCrop('cotton')">పత్తి</div>
-        <div class="chip" onclick="selectCrop('green gram')">పెసలు</div>
-        <div class="chip" onclick="selectCrop('groundnut')">వేరుశెనగ 🥜</div>
-        <div class="chip" onclick="selectCrop('sugarcane')">చెరకు</div>
-        <div class="chip" onclick="selectCrop('chilli')">మిరపకాయలు 🌶️</div>
-        <div class="chip" onclick="selectCrop('jowar')">జొన్న</div>
-        <div class="chip" onclick="selectCrop('sunflower')">పొద్దుతిరుగుడు 🌻</div>
-        <div class="chip" onclick="selectCrop('turmeric')">పసుపు</div>
-        <div class="chip" onclick="selectCrop('soybean')">సోయాబీన్</div>
-        <div class="chip" onclick="selectCrop('red gram')">కందులు</div>
+  <!-- Header -->
+  <header>
+    <div class="brand">
+      <div class="brand-icon">🌾</div>
+      <div>
+        <div class="brand-title">కిసాన్ AI / KisanAI</div>
+        <div class="brand-subtitle">స్మార్ట్ పంట డాక్టర్ & దిగుబడి సలహాదారు (Crop Doctor & Yield Advisor)</div>
       </div>
     </div>
-    <div class="grid2">
-      <div class="field">
-        <label>🌿 పంట రకం / Crop Type</label>
-        <select name="crop_type" id="cropSelect" required>
-          <option value="">-- పంట ఎంచుకోండి --</option>
-          <option value="rice">వరి – Rice 🌾</option>
-          <option value="tomato">టమాటా – Tomato 🍅</option>
-          <option value="potato">బంగాళాదుంప – Potato 🥔</option>
-          <option value="maize">మొక్కజొన్న – Maize 🌽</option>
-          <option value="wheat">గోధుమ – Wheat</option>
-          <option value="cotton">పత్తి – Cotton</option>
-          <option value="soybean">సోయాబీన్ – Soybean</option>
-          <option value="groundnut">వేరుశెనగ – Groundnut 🥜</option>
-          <option value="sugarcane">చెరకు – Sugarcane</option>
-          <option value="green gram">పెసలు – Green Gram</option>
-          <option value="chilli">మిరపకాయలు – Chilli 🌶️</option>
-          <option value="jowar">జొన్న – Jowar</option>
-          <option value="sunflower">పొద్దుతిరుగుడు – Sunflower 🌻</option>
-          <option value="turmeric">పసుపు – Turmeric</option>
-          <option value="red gram">కందులు – Red Gram</option>
-        </select>
+    <div class="nav-actions">
+      <button type="button" class="lang-toggle" onclick="toggleLanguage()">
+        🌐 <span id="langText">English</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Hero Section -->
+  <section class="hero">
+    <div class="hero-badge">✨ AI ఆధారిత వ్యవసాయ సాంకేతికత (AI Powered Agritech 3.0)</div>
+    <h1 id="heroHeading">రైతు సంక్షేమ పంట రక్షణ & రాబడి వేదిక</h1>
+    <p id="heroDesc">మీ పంట ఆకు ఫోటో తీయండి, నేల వివరాలు నమోదు చేయండి. వ్యాధి నిర్ధారణ, రసాయన/సేంద్రియ మందులు, మరియు మార్కెట్ రాబడిని తక్షణమే తెలుసుకోండి.</p>
+  </section>
+
+  <!-- Live Weather Strip -->
+  <div class="weather-strip">
+    <div class="weather-card">
+      <div class="weather-location">
+        <span>📍</span>
+        <span id="weatherLocLabel">{{ weather.district_name or 'గుంటూరు (Guntur)' }}</span>
       </div>
-      <div class="field">
-        <label>🪨 నేల రకం / Soil Type</label>
-        <select name="soil_type" required>
-          <option value="">-- నేల ఎంచుకోండి --</option>
-          <option value="red">ఎర్ర నేల – Red Soil</option>
-          <option value="black">నల్ల నేల – Black Soil</option>
-          <option value="alluvial">ఒండ్రు నేల – Alluvial Soil</option>
-          <option value="loamy">లోమీ నేల – Loamy Soil</option>
-          <option value="clay">బంకమట్టి – Clay Soil</option>
-          <option value="sandy">ఇసుక నేల – Sandy Soil</option>
-          <option value="silt">పూడిక నేల – Silt Soil</option>
-          <option value="peaty">పీటీ నేల – Peaty Soil</option>
-          <option value="chalky">సుద్ద నేల – Chalky Soil</option>
-        </select>
+      <div class="weather-metrics">
+        <div class="metric-badge">🌡️ <span id="dispTemp">{{ weather.temperature }}</span>°C</div>
+        <div class="metric-badge">💧 తేమ: <span id="dispHumidity">{{ weather.humidity }}</span>%</div>
+        <div class="metric-badge">🌧️ వర్షపాతం: <span id="dispRain">{{ weather.annual_rainfall_mm or 850 }}</span> mm</div>
       </div>
+      <button type="button" class="btn-weather-auto" onclick="fetchGPSWeather()">
+        📡 నా GPS వాతావరణం తీసుకో
+      </button>
     </div>
   </div>
 
-  <!-- SECTION 2 -->
-  <div class="sec-head">
-    <div class="ico">📊</div>
-    <div>
-      <h3>పొలం వివరాలు – Field Data <span style="font-size:11px;background:#fff3e0;color:#e65100;padding:2px 8px;border-radius:100px;font-weight:600;margin-left:6px;">Optional</span></h3>
-      <p>ఖాళీగా వదిలినా AI సగటు విలువలు వాడుతుంది • Leave blank for AI to use averages</p>
-    </div>
-  </div>
-  <div class="form-body">
-    <div class="grid2">
-      <div class="field">
-        <label>💧 వర్షపాతం / Rainfall (mm) <span class="opt-tag">Optional</span></label>
-        <input type="number" name="rainfall" min="0" max="4000" placeholder="సగటు: {{ defaults.rainfall }} mm">
-        <span class="hint">ఖాళీ వదిలితే సగటు {{ defaults.rainfall }}mm వాడతారు</span>
-      </div>
-      <div class="field">
-        <label>🌡️ ఉష్ణోగ్రత / Temperature (°C) <span class="opt-tag">Optional</span></label>
-        <input type="number" name="temperature" min="0" max="55" step="0.1" placeholder="సగటు: {{ defaults.temperature }}°C">
-        <span class="hint">ఖాళీ వదిలితే సగటు {{ defaults.temperature }}°C వాడతారు</span>
-      </div>
-      <div class="field">
-        <label>🌍 నేల నాణ్యత / Soil Quality (1–10) <span class="opt-tag">Optional</span></label>
-        <input type="number" name="soil_quality" min="1" max="10" step="0.1" placeholder="సగటు: {{ defaults.soil_quality }}">
-        <span class="hint">1 = చాలా పేద నేల · 10 = అత్యుత్తమ నేల</span>
-      </div>
-      <div class="field">
-        <label>📐 వైశాల్యం / Area (Acres) <span class="opt-tag">Optional</span></label>
-        <input type="number" name="acre" min="0.1" max="1000" step="0.1" placeholder="సగటు: {{ defaults.acre }} ఎకరాలు">
-        <span class="hint">పొలం విస్తీర్ణం ఎకరాలలో</span>
-      </div>
-    </div>
-  </div>
+  <!-- Form Container -->
+  <main class="main-wrap">
+    <form action="/predict" method="POST" enctype="multipart/form-data" class="form-card" id="cropForm">
 
-  <!-- SECTION 3: IMAGE -->
-  <div class="sec-head">
-    <div class="ico">📸</div>
-    <div>
-      <h3>ఆకు ఫోటో – Leaf Photo <span style="font-size:11px;background:#fff3e0;color:#e65100;padding:2px 8px;border-radius:100px;font-weight:600;margin-left:6px;">Optional</span></h3>
-      <p>వ్యాధి కచ్చితంగా గుర్తించడానికి ఆకు ఫోటో ఇవ్వండి • Upload for AI disease detection</p>
-    </div>
-  </div>
-  <div class="upload-wrap">
-    <div class="upload-box" id="uploadBox" onclick="document.getElementById('fileInput').click()"
-         ondragover="event.preventDefault();this.style.borderColor='#27863f'"
-         ondrop="handleDrop(event)">
-      <div class="upload-ico" id="uploadIco">📷</div>
-      <p id="uploadText">ఇక్కడ క్లిక్ చేయండి లేదా ఫోటో లాగండి</p>
-      <small id="uploadSub">Click or drag leaf photo here • JPG, PNG supported • Optional</small>
-      <input type="file" id="fileInput" name="image" accept="image/*" onchange="handleFile(this)">
-      <img id="previewImg">
-    </div>
-  </div>
+      <!-- Section 1: Leaf Photo & Symptoms -->
+      <div class="section-title">
+        <div class="section-icon">🔬</div>
+        <div>
+          <h3 id="sec1Title">దశ 1: పంట ఆకు ఫోటో & వ్యాధి లక్షణాలు (Disease Scanner)</h3>
+          <p id="sec1Sub">ఆకు ఫోటో అప్‌లోడ్ చేయండి లేదా కనిపించే లక్షణాలను ఎంచుకోండి</p>
+        </div>
+      </div>
 
-  <!-- SUBMIT -->
-  <div class="submit-wrap">
-    <button type="submit" class="btn-submit" id="submitBtn">
-      🔍 AI విశ్లేషించు — Analyze Now
-    </button>
-  </div>
+      <div class="form-content">
+        <!-- Drag & Drop Area -->
+        <div class="upload-box" id="dropArea">
+          <div class="upload-icon">📸</div>
+          <div class="upload-title" id="upTitle">ఆకు ఫోటో ఇక్కడ వేయండి లేదా క్లిక్ చేయండి</div>
+          <div class="upload-sub">మొబైల్ కెమెరాతో నేరుగా ఫోటో తీయవచ్చు (JPG, PNG, WebP &bull; Max 10MB)</div>
+          <input type="file" name="image" id="leafImage" class="file-input" accept="image/*" capture="environment" onchange="previewImage(this)">
+        </div>
 
-</form>
-</div>
-<footer>🌾 పంట సహాయకుడు – Crop AI Assistant | AI Powered | రైతు మిత్రుడు</footer>
-</div>
+        <div class="preview-container" id="previewContainer">
+          <img src="" id="imgPreview" class="preview-img" alt="Leaf Preview">
+          <div class="preview-info">
+            <strong id="previewFileName">photo.jpg</strong>
+            <div id="previewFileSize" style="color:var(--text-muted); font-size:11px;">1.2 MB</div>
+            <button type="button" class="btn-remove-img" onclick="removeImage()">✕ తొలగించు (Remove)</button>
+          </div>
+        </div>
 
-<script>
-function selectCrop(val){
-  document.getElementById('cropSelect').value=val;
-  document.querySelectorAll('.chip').forEach(c=>{
-    c.classList.toggle('active', c.getAttribute('onclick')===`selectCrop('${val}')`);
-  });
-}
-function handleFile(input){
-  const file=input.files[0]; if(!file)return;
-  document.getElementById('uploadBox').classList.add('has-file');
-  document.getElementById('uploadIco').textContent='✅';
-  document.getElementById('uploadText').textContent=file.name;
-  document.getElementById('uploadSub').textContent='ఫోటో సిద్ధంగా ఉంది / Photo ready';
-  const reader=new FileReader();
-  reader.onload=e=>{
-    const img=document.getElementById('previewImg');
-    img.src=e.target.result; img.style.display='block';
-  };
-  reader.readAsDataURL(file);
-}
-function handleDrop(e){
-  e.preventDefault();
-  const file=e.dataTransfer.files[0];
-  if(file&&file.type.startsWith('image/')){
-    const dt=new DataTransfer(); dt.items.add(file);
-    document.getElementById('fileInput').files=dt.files;
-    handleFile(document.getElementById('fileInput'));
-  }
-}
-function showLoading(){
-  document.getElementById('loadingOverlay').classList.add('show');
-}
-</script>
+        <!-- Symptoms Selection -->
+        <div class="form-group" style="margin-top: 14px;">
+          <label class="form-label">
+            <span>🌿 గమనించిన లక్షణాలు (Observed Symptoms - Optional)</span>
+          </label>
+          <div class="symptoms-cloud">
+            <label class="symptom-chip" onclick="toggleChip(this)">
+              <input type="checkbox" name="symptoms" value="yellow spots"> 🟡 పసుపు మచ్చలు (Yellow Spots)
+            </label>
+            <label class="symptom-chip" onclick="toggleChip(this)">
+              <input type="checkbox" name="symptoms" value="powdery white dust"> ⚪ బూడిద/తెల్లని పొడి (Powdery Mildew)
+            </label>
+            <label class="symptom-chip" onclick="toggleChip(this)">
+              <input type="checkbox" name="symptoms" value="leaf curl wrinkle"> 🍂 ఆకు ముడత (Leaf Curl)
+            </label>
+            <label class="symptom-chip" onclick="toggleChip(this)">
+              <input type="checkbox" name="symptoms" value="wilting droop"> 🥀 వాడిపోవడం (Wilting)
+            </label>
+            <label class="symptom-chip" onclick="toggleChip(this)">
+              <input type="checkbox" name="symptoms" value="fruit rot black"> 🟤 కాయ/కాండం కుళ్ళు (Rotting)
+            </label>
+            <label class="symptom-chip" onclick="toggleChip(this)">
+              <input type="checkbox" name="symptoms" value="rust orange pustules"> 🟠 తుప్పు మచ్చలు (Rust Spots)
+            </label>
+            <label class="symptom-chip" onclick="toggleChip(this)">
+              <input type="checkbox" name="symptoms" value="worm holes caterpillar"> 🐛 పురుగు కాటు రంధ్రాలు (Caterpillar)
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- Section 2: Crop, Soil & Regional Inputs -->
+      <div class="section-title">
+        <div class="section-icon">📈</div>
+        <div>
+          <h3 id="sec2Title">దశ 2: పంట, నేల & దిగుబడి వివరాలు (Crop & Field Specs)</h3>
+          <p id="sec2Sub">సరైన దిగుబడి మరియు ఎరువుల సిఫార్సు కోసం వివరాలు ఇవ్వండి</p>
+        </div>
+      </div>
+
+      <div class="form-content">
+        <div class="grid-2">
+          <!-- Crop Selection -->
+          <div class="form-group">
+            <label class="form-label" for="crop_type">
+              <span>🌾 పంట రకం (Crop Type)</span>
+              <span class="badge-req">తప్పనిసరి</span>
+            </label>
+            <select name="crop_type" id="crop_type" class="form-control" required>
+              {% for key, val in crops.items() %}
+                <option value="{{ key }}" {% if key == 'rice' %}selected{% endif %}>
+                  {{ val.icon }} {{ val.te }}
+                </option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <!-- Soil Selection -->
+          <div class="form-group">
+            <label class="form-label" for="soil_type">
+              <span>🧱 నేల రకం (Soil Type)</span>
+              <span class="badge-req">తప్పనిసరి</span>
+            </label>
+            <select name="soil_type" id="soil_type" class="form-control" required>
+              {% for key, val in soils.items() %}
+                <option value="{{ key }}" {% if key == 'black' %}selected{% endif %}>
+                  {{ val.icon }} {{ val.te }}
+                </option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+
+        <div class="grid-3">
+          <!-- District Selection -->
+          <div class="form-group">
+            <label class="form-label" for="district">
+              <span>📍 జిల్లా / ప్రాంతం (District)</span>
+            </label>
+            <select name="district" id="district" class="form-control" onchange="updateDistrictWeather(this.value)">
+              {% for d_key, d_val in districts.items() %}
+                <option value="{{ d_key }}" {% if d_key == default_district %}selected{% endif %}>
+                  {{ d_val.name }}
+                </option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <!-- Land Acreage -->
+          <div class="form-group">
+            <label class="form-label" for="acre">
+              <span>📐 విస్తీర్ణం ఎకరాల్లో (Land in Acres)</span>
+            </label>
+            <input type="number" step="0.5" min="0.1" max="200" name="acre" id="acre" class="form-control" value="2.0" required>
+          </div>
+
+          <!-- Soil Quality Rating -->
+          <div class="form-group">
+            <label class="form-label">
+              <span>🌱 నేల సారం (Soil Health Rating)</span>
+              <span class="range-val" id="sqVal">6.5 / 10</span>
+            </label>
+            <input type="range" min="1.0" max="10.0" step="0.5" value="6.5" name="soil_quality" id="soil_quality" class="form-control" style="padding:4px;" oninput="document.getElementById('sqVal').innerText = this.value + ' / 10'">
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <!-- Rainfall input -->
+          <div class="form-group">
+            <label class="form-label" for="rainfall">
+              <span>🌧️ వార్షిక వర్షపాతం (Rainfall mm)</span>
+            </label>
+            <input type="number" step="10" min="50" max="3500" name="rainfall" id="rainfall" class="form-control" value="{{ weather.annual_rainfall_mm or 850 }}">
+            <span class="field-hint">వాతావరణ కేంద్రం ఆధారంగా ఆటోమేటిక్‌గా నింపబడింది</span>
+          </div>
+
+          <!-- Temperature input -->
+          <div class="form-group">
+            <label class="form-label" for="temperature">
+              <span>🌡️ సగటు ఉష్ణోగ్రత (Temperature °C)</span>
+            </label>
+            <input type="number" step="0.5" min="10" max="50" name="temperature" id="temperature" class="form-control" value="{{ weather.temperature or 28.0 }}">
+            <span class="field-hint">ప్రస్తుత వాతావరణం ఆధారంగా</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Submit Section -->
+      <div class="submit-wrap">
+        <button type="submit" class="btn-submit" id="submitBtn">
+          <span>🌾 పంటను సమగ్రంగా విశ్లేషించు (Analyze Crop Now)</span>
+          <span>➔</span>
+        </button>
+      </div>
+
+    </form>
+  </main>
+
+  <footer>
+    🌾 కిసాన్ AI / KisanAI – స్మార్ట్ వ్యవసాయ సలహా వేదిక &bull; తెలుగు రైతు మిత్రుడు &bull; Production v3.0
+  </footer>
+
+  <script>
+    let isTelugu = true;
+
+    function toggleLanguage() {
+      isTelugu = !isTelugu;
+      document.getElementById('langText').innerText = isTelugu ? "English" : "తెలుగు";
+      
+      if (!isTelugu) {
+        document.getElementById('heroHeading').innerText = "AI-Powered Crop Doctor & Farm Revenue Advisor";
+        document.getElementById('heroDesc').innerText = "Snap your leaf photo, specify your soil and land. Get instant disease diagnosis, chemical/organic treatment, and expected market revenue.";
+        document.getElementById('sec1Title').innerText = "Step 1: Leaf Photo & Disease Symptoms";
+        document.getElementById('sec1Sub').innerText = "Upload an infected leaf photo or choose observed symptoms";
+        document.getElementById('upTitle').innerText = "Drag & Drop leaf photo here or tap to select";
+        document.getElementById('sec2Title').innerText = "Step 2: Crop, Soil & Climate Inputs";
+        document.getElementById('sec2Sub').innerText = "Provide field specs for accurate yield estimation";
+        document.getElementById('submitBtn').innerHTML = "<span>🌾 Run Full Crop Diagnosis & Yield Analysis</span> <span>➔</span>";
+      } else {
+        document.getElementById('heroHeading').innerText = "రైతు సంక్షేమ పంట రక్షణ & రాబడి వేదిక";
+        document.getElementById('heroDesc').innerText = "మీ పంట ఆకు ఫోటో తీయండి, నేల వివరాలు నమోదు చేయండి. వ్యాధి నిర్ధారణ, రసాయన/సేంద్రియ మందులు, మరియు మార్కెట్ రాబడిని తక్షణమే తెలుసుకోండి.";
+        document.getElementById('sec1Title').innerText = "దశ 1: పంట ఆకు ఫోటో & వ్యాధి లక్షణాలు (Disease Scanner)";
+        document.getElementById('sec1Sub').innerText = "ఆకు ఫోటో అప్‌లోడ్ చేయండి లేదా కనిపించే లక్షణాలను ఎంచుకోండి";
+        document.getElementById('upTitle').innerText = "ఆకు ఫోటో ఇక్కడ వేయండి లేదా క్లిక్ చేయండి";
+        document.getElementById('sec2Title').innerText = "దశ 2: పంట, నేల & దిగుబడి వివరాలు (Crop & Field Specs)";
+        document.getElementById('sec2Sub').innerText = "సరైన దిగుబడి మరియు ఎరువుల సిఫార్సు కోసం వివరాలు ఇవ్వండి";
+        document.getElementById('submitBtn').innerHTML = "<span>🌾 పంటను సమగ్రంగా విశ్లేషించు (Analyze Crop Now)</span> <span>➔</span>";
+      }
+    }
+
+    function toggleChip(chip) {
+      const cb = chip.querySelector('input');
+      cb.checked = !cb.checked;
+      chip.classList.toggle('checked', cb.checked);
+    }
+
+    function previewImage(input) {
+      if (input.files && input.files[0]) {
+        const file = input.files[0];
+        const reader = new FileReader();
+        reader.onload = function(e) {
+          document.getElementById('imgPreview').src = e.target.result;
+          document.getElementById('previewFileName').innerText = file.name;
+          document.getElementById('previewFileSize').innerText = (file.size / (1024 * 1024)).toFixed(2) + " MB";
+          document.getElementById('previewContainer').style.display = 'flex';
+          document.getElementById('dropArea').style.borderColor = '#198754';
+        }
+        reader.readAsDataURL(file);
+      }
+    }
+
+    function removeImage() {
+      document.getElementById('leafImage').value = "";
+      document.getElementById('previewContainer').style.display = 'none';
+      document.getElementById('dropArea').style.borderColor = '#81c784';
+    }
+
+    function updateDistrictWeather(districtKey) {
+      fetch('/api/weather?district=' + encodeURIComponent(districtKey))
+        .then(res => res.json())
+        .then(data => {
+          if (data.temperature) {
+            document.getElementById('temperature').value = data.temperature;
+            document.getElementById('dispTemp').innerText = data.temperature;
+          }
+          if (data.annual_rainfall_mm) {
+            document.getElementById('rainfall').value = data.annual_rainfall_mm;
+            document.getElementById('dispRain').innerText = data.annual_rainfall_mm;
+          }
+          if (data.humidity) {
+            document.getElementById('dispHumidity').innerText = data.humidity;
+          }
+          if (data.district_name) {
+            document.getElementById('weatherLocLabel').innerText = data.district_name;
+          }
+        })
+        .catch(err => console.log("Weather update error:", err));
+    }
+
+    function fetchGPSWeather() {
+      if (!navigator.geolocation) {
+        alert("Geolocation is not supported by your browser");
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(
+        position => {
+          const lat = position.coords.latitude;
+          const lon = position.coords.longitude;
+          fetch(`/api/weather?lat=${lat}&lon=${lon}`)
+            .then(res => res.json())
+            .then(data => {
+              if (data.temperature) {
+                document.getElementById('temperature').value = data.temperature;
+                document.getElementById('dispTemp').innerText = data.temperature;
+              }
+              if (data.humidity) {
+                document.getElementById('dispHumidity').innerText = data.humidity;
+              }
+              document.getElementById('weatherLocLabel').innerText = `GPS (${lat.toFixed(2)}°, ${lon.toFixed(2)}°)`;
+              alert("✅ GPS వాతావరణ సమాచారం విజయవంతంగా నింపబడింది!");
+            });
+        },
+        error => {
+          alert("GPS అనుమతి లభించలేదు. దయచేసి జిల్లాను ఎంచుకోండి.");
+        }
+      );
+    }
+
+    // Drag and Drop listeners
+    const dropArea = document.getElementById('dropArea');
+    ['dragenter', 'dragover'].forEach(eventName => {
+      dropArea.addEventListener(eventName, e => { e.preventDefault(); dropArea.classList.add('dragover'); }, false);
+    });
+    ['dragleave', 'drop'].forEach(eventName => {
+      dropArea.addEventListener(eventName, e => { e.preventDefault(); dropArea.classList.remove('dragover'); }, false);
+    });
+    dropArea.addEventListener('drop', e => {
+      const dt = e.dataTransfer;
+      const files = dt.files;
+      if (files.length) {
+        document.getElementById('leafImage').files = files;
+        previewImage(document.getElementById('leafImage'));
+      }
+    });
+
+    document.getElementById('cropForm').addEventListener('submit', function() {
+      const btn = document.getElementById('submitBtn');
+      btn.disabled = true;
+      btn.innerHTML = "<span>⏳ AI విశ్లేషిస్తోంది... వేచి ఉండండి (Analyzing Crop...)</span>";
+    });
+  </script>
 </body>
 </html>
