@@ -1,28 +1,37 @@
 /* ==========================================================================
-   KisanAI Shared Client Script
+   Crop Solution Assistance — Shared Client Script (v4.1)
    - Bilingual EN | తెలుగు i18n persisted in localStorage
+   - CSRF-aware fetch helper (NEVER stores auth tokens in localStorage!)
    - Mobile compact drawer
    - Non-blocking toast notifications
-   - Local Analysis History drawer (localStorage)
+   - Local guest Analysis History drawer (localStorage)
    - Safe formatting & DOM helpers
    ========================================================================== */
 (function () {
   'use strict';
 
-  var STORAGE_LANG_KEY = 'kisanai_lang';
+  var STORAGE_LANG_KEY = 'csa_lang';
+  var LEGACY_LANG_KEY = 'kisanai_lang';
   var STORAGE_HISTORY_KEY = 'kisanai_history_v1';
   var MAX_HISTORY_ITEMS = 25;
 
   var I18N = {
     en: {
-      brand_tag: 'Agricultural Intelligence',
+      brand_name: 'Crop Solution Assistance',
+      brand_tag: 'Agricultural Decision Support',
       nav_analyze: 'Analyze',
       nav_insights: 'Model Insights',
       nav_api: 'API Docs',
       nav_history: 'History',
+      nav_dashboard: 'Dashboard',
+      nav_farms: 'My Farms',
+      nav_harvests: 'Harvests',
+      nav_profile: 'Profile',
+      nav_signin: 'Sign In',
+      nav_signout: 'Sign Out',
       nav_menu: 'Menu',
       skip_to_content: 'Skip to main content',
-      footer_note: 'KisanAI provides decision-support screening only. Validate field treatments with a local agronomist or extension officer.',
+      footer_note: 'Crop Solution Assistance provides decision-support screening only. Validate field treatments with a local agronomist or extension officer.',
 
       // Index page
       index_eyebrow: 'Honest Agronomic & ML Workspace',
@@ -142,14 +151,21 @@
       err_view_docs: 'View API Docs'
     },
     te: {
-      brand_tag: 'వ్యవసాయ మేధస్సు వేదిక',
+      brand_name: 'పంట పరిష్కార సహాయకుడు',
+      brand_tag: 'వ్యవసాయ నిర్ణయ సహాయ వేదిక',
       nav_analyze: 'విశ్లేషణ',
       nav_insights: 'మోడల్ వివరాలు',
       nav_api: 'API డాక్స్',
       nav_history: 'చరిత్ర',
+      nav_dashboard: 'డ్యాష్‌బోర్డ్',
+      nav_farms: 'నా పొలాలు',
+      nav_harvests: 'పంట కోతలు',
+      nav_profile: 'ప్రొఫైల్',
+      nav_signin: 'సైన్ ఇన్',
+      nav_signout: 'సైన్ అవుట్',
       nav_menu: 'మెనూ',
       skip_to_content: 'ప్రధాన విషయానికి వెళ్లండి',
-      footer_note: 'కిసాన్ AI నిర్ణయ సహాయక స్క్రీనింగ్ మాత్రమే అందిస్తుంది. ఏదైనా పిచికారీ లేదా చికిత్సకు ముందు స్థానిక వ్యవసాయ అధికారిని సంప్రదించండి.',
+      footer_note: 'పంట పరిష్కార సహాయకుడు నిర్ణయ సహాయక స్క్రీనింగ్ మాత్రమే అందిస్తుంది. ఏదైనా చికిత్సకు ముందు స్థానిక వ్యవసాయ అధికారిని సంప్రదించండి.',
 
       index_eyebrow: 'నిజాయితీ ఆధారిత ML & వ్యవసాయ వేదిక',
       index_title: 'పంట దిగుబడి అంచనా & ఆకు స్క్రీనింగ్',
@@ -266,10 +282,37 @@
 
   function getLang() {
     try {
-      var saved = localStorage.getItem(STORAGE_LANG_KEY);
+      var saved = localStorage.getItem(STORAGE_LANG_KEY) || localStorage.getItem(LEGACY_LANG_KEY);
       if (saved === 'te' || saved === 'en') return saved;
     } catch (e) { /* ignore */ }
     return 'en';
+  }
+
+  function getCsrfToken() {
+    var meta = document.querySelector('meta[name="csrf-token"]');
+    return meta ? (meta.getAttribute('content') || '') : '';
+  }
+
+  function apiV1Fetch(url, options) {
+    var opts = Object.assign({ credentials: 'same-origin' }, options || {});
+    var method = (opts.method || 'GET').toUpperCase();
+    var headers = Object.assign({ 'Accept': 'application/json' }, opts.headers || {});
+    if (opts.body && typeof opts.body === 'object' && !(opts.body instanceof FormData)) {
+      headers['Content-Type'] = 'application/json';
+      opts.body = JSON.stringify(opts.body);
+    }
+    if (method === 'POST' || method === 'PATCH' || method === 'PUT' || method === 'DELETE') {
+      var token = getCsrfToken();
+      if (token) headers['X-CSRF-Token'] = token;
+    }
+    opts.headers = headers;
+    return fetch(url, opts).then(function (resp) {
+      return resp.text().then(function (raw) {
+        var data = null;
+        try { data = raw ? JSON.parse(raw) : {}; } catch (e) { data = { error: raw }; }
+        return { ok: resp.ok, status: resp.status, data: data, headers: resp.headers };
+      });
+    });
   }
 
   function applyLanguage(lang) {
@@ -580,10 +623,12 @@
     });
   }
 
-  // Expose safe global namespace
-  window.KisanAI = {
+  // Expose safe global namespace (and alias KisanAI for backward compat)
+  var api = {
     getLang: getLang,
     applyLanguage: applyLanguage,
+    getCsrfToken: getCsrfToken,
+    apiV1Fetch: apiV1Fetch,
     t: function (key) {
       var dict = I18N[getLang()] || I18N.en;
       return dict[key] || I18N.en[key] || key;
@@ -596,6 +641,8 @@
     addHistoryEntry: addHistoryEntry,
     clearHistory: clearHistory
   };
+  window.CropAssist = api;
+  window.KisanAI = api;
 
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', init);

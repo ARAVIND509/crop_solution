@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+
+{% block title %}Create Account — Crop Solution Assistance{% endblock %}
+
+{% block content %}
+<div class="container">
+  <section class="card auth-wrap auth-card" aria-labelledby="register-heading">
+    <div class="auth-head">
+      <span class="card-icon" aria-hidden="true">
+        <svg class="icon icon-lg" viewBox="0 0 24 24">
+          <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+          <circle cx="8.5" cy="7" r="4"/>
+          <line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/>
+        </svg>
+      </span>
+      <h1 id="register-heading" class="auth-title">Create Account</h1>
+      <p class="card-subtitle">Save multiple farms, track actual harvests, and export your records anytime.</p>
+    </div>
+
+    {% if error %}
+    <div class="alert alert-error" role="alert" style="margin-bottom:16px;">
+      <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true" style="margin-top:2px;"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+      <div>{{ error }}</div>
+    </div>
+    {% endif %}
+
+    {% if not db_configured %}
+    <div class="alert alert-warning" role="status" style="margin-bottom:16px;">
+      <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true" style="margin-top:2px;"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+      <div>Account registration requires a configured database. You can still use the full analyzer as a guest.</div>
+    </div>
+    {% endif %}
+
+    <form method="POST" action="{{ url_for('auth.register_page') }}" class="stack-md">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is callable else (csrf_token | default('')) }}">
+      {% if next_url %}
+        <input type="hidden" name="next" value="{{ next_url }}">
+      {% endif %}
+
+      <div class="form-field">
+        <label for="full_name" class="form-label">Full Name</label>
+        <input id="full_name" name="full_name" type="text" autocomplete="name" required maxlength="120" placeholder="Enter your full name" class="form-input">
+      </div>
+
+      <div class="form-field">
+        <label for="email" class="form-label">Email Address</label>
+        <input id="email" name="email" type="email" autocomplete="email" required placeholder="you@example.com" class="form-input">
+      </div>
+
+      <div class="form-field">
+        <label for="password" class="form-label">Password</label>
+        <input id="password" name="password" type="password" autocomplete="new-password" required minlength="8" placeholder="At least 8 characters" class="form-input">
+        <span class="form-hint">Hashed securely with bcrypt (unique salt). Never stored in plaintext.</span>
+      </div>
+
+      <div class="form-field">
+        <label for="preferred_language" class="form-label">Preferred Language</label>
+        <select id="preferred_language" name="preferred_language" class="form-select">
+          <option value="en">English</option>
+          <option value="te">తెలుగు (Telugu)</option>
+        </select>
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-lg btn-block">Create Account</button>
+    </form>
+
+    <div class="auth-note">
+      <strong>Privacy first:</strong> Uploaded leaf photos are never stored in the database, and precise GPS coordinates are never saved in weather history. Accounts are optional.
+    </div>
+
+    <div class="auth-footer-links">
+      Already have an account? <a href="{{ url_for('auth.login_page') }}"><strong>Sign In</strong></a> ·
+      <a href="{{ url_for('home') }}">Continue as Guest</a>
+    </div>
+  </section>
+</div>
+{% endblock %}

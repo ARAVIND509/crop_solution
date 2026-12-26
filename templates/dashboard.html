@@ -1,0 +1,332 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard — Crop Solution Assistance{% endblock %}
+
+{% block head_extra %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js" defer></script>
+{% endblock %}
+
+{% block content %}
+{% set k = dashboard.kpis if dashboard is defined and dashboard and dashboard.kpis is defined else {} %}
+{% set fin = dashboard.financial_summary if dashboard is defined and dashboard and dashboard.financial_summary is defined else {} %}
+{% set act = dashboard.active_model if dashboard is defined and dashboard and dashboard.active_model is defined else {} %}
+{% set r_preds = dashboard.recent_predictions if dashboard is defined and dashboard and dashboard.recent_predictions is defined else [] %}
+{% set r_screens = dashboard.recent_screenings if dashboard is defined and dashboard and dashboard.recent_screenings is defined else [] %}
+{% set lw = dashboard.latest_weather if dashboard is defined and dashboard and dashboard.latest_weather is defined else none %}
+
+<div class="container stack-lg">
+  <!-- Hero -->
+  <section class="hero-banner" aria-labelledby="dash-heading">
+    <div>
+      <div class="hero-eyebrow">
+        <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+        <span>Personal Workspace</span>
+      </div>
+      <h1 id="dash-heading" class="hero-title">Welcome, {{ current_user.full_name if current_user else 'Grower' }}</h1>
+      <p class="hero-desc">Real metrics queried directly from your account database — zero fabricated placeholder statistics.</p>
+      <div class="hero-pills">
+        <span class="hero-pill">Active Model: {{ act.algorithm | default('ridge') | upper }} v{{ act.version | default('4.0.0') }}</span>
+        <span class="hero-pill">Units: {% if act.units_verified %}Verified{% else %}Unverified{% endif %}</span>
+      </div>
+    </div>
+    <div class="action-bar no-print">
+      <a href="{{ url_for('home') }}" class="btn btn-primary btn-sm">New Analysis</a>
+      <a href="{{ url_for('dashboard.farms_page') }}" class="btn btn-secondary btn-sm">Manage Farms</a>
+    </div>
+  </section>
+
+  <!-- Explicit Opt-In Guest History Import Banner (hidden unless localStorage has entries) -->
+  <section id="guestImportBanner" class="import-banner" hidden aria-label="Import local guest history">
+    <div>
+      <strong style="display:block; margin-bottom:2px;">Local guest history found (<span id="guestImportCount">0</span> runs)</strong>
+      <span class="form-hint">Your browser has saved guest analyses. Import them into your account only if you explicitly consent.</span>
+    </div>
+    <div class="action-bar">
+      <button type="button" id="importGuestBtn" class="btn btn-primary btn-sm">Import to My Account</button>
+      <button type="button" id="dismissGuestBtn" class="btn btn-ghost btn-sm">Dismiss</button>
+    </div>
+  </section>
+
+  <!-- KPI Cards -->
+  <section aria-label="Account KPIs">
+    <div class="grid-4">
+      <div class="kpi-card">
+        <span class="kpi-label">Total Farms</span>
+        <span class="kpi-value">{{ k.total_farms | default(0) | fmt_num(0) }}</span>
+        <span class="kpi-meta"><a href="{{ url_for('dashboard.farms_page') }}">Manage farms</a></span>
+      </div>
+      <div class="kpi-card highlight">
+        <span class="kpi-label">Total Analyses</span>
+        <span class="kpi-value positive">{{ k.total_predictions | default(0) | fmt_num(0) }}</span>
+        <span class="kpi-meta"><a href="{{ url_for('dashboard.history_page') }}">View history</a></span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Disease Screenings</span>
+        <span class="kpi-value">{{ k.total_screenings | default(0) | fmt_num(0) }}</span>
+        <span class="kpi-meta">No photos stored in DB</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Actual Harvests</span>
+        <span class="kpi-value">{{ k.total_harvests | default(0) | fmt_num(0) }}</span>
+        <span class="kpi-meta"><a href="{{ url_for('dashboard.harvests_page') }}">Log harvest</a></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Financial Summary (only when user-entered data exists) + Weather Snapshot -->
+  <section class="grid-2">
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">User-Entered Financial Summary</h2>
+        <span class="badge badge-slate">{{ fin.record_count | default(0) }} records</span>
+      </div>
+      {% if fin and (fin.record_count | default(0)) > 0 %}
+        <div class="meta-list">
+          <div class="meta-item">
+            <div class="meta-item-label">Total Gross Revenue</div>
+            <div class="meta-item-value">{{ '₹{:,.0f}'.format(fin.total_revenue | float) if fin.total_revenue is not none else '—' }}</div>
+          </div>
+          <div class="meta-item">
+            <div class="meta-item-label">Total Entered Cost</div>
+            <div class="meta-item-value">{{ '₹{:,.0f}'.format(fin.total_cost | float) if fin.total_cost is not none else '—' }}</div>
+          </div>
+          <div class="meta-item">
+            <div class="meta-item-label">Total Net Profit</div>
+            <div class="meta-item-value">{{ '₹{:,.0f}'.format(fin.total_net_profit | float) if fin.total_net_profit is not none else '—' }}</div>
+          </div>
+        </div>
+      {% else %}
+        <p class="form-hint" style="margin:0;">No financial estimates recorded yet. Add optional selling price &amp; costs on the <a href="{{ url_for('home') }}">Analyzer</a> to track real totals here.</p>
+      {% endif %}
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">Latest Saved Weather Observation</h2>
+        <span class="badge badge-blue">No GPS stored</span>
+      </div>
+      {% if lw %}
+        <div class="meta-list">
+          <div class="meta-item">
+            <div class="meta-item-label">District</div>
+            <div class="meta-item-value">{{ lw.district | capitalize }}</div>
+          </div>
+          <div class="meta-item">
+            <div class="meta-item-label">Temperature</div>
+            <div class="meta-item-value">{{ lw.temperature | fmt_num(1) }} °C</div>
+          </div>
+          <div class="meta-item">
+            <div class="meta-item-label">Rainfall</div>
+            <div class="meta-item-value">{{ lw.rainfall | fmt_num(1) }} mm</div>
+          </div>
+        </div>
+      {% else %}
+        <p class="form-hint" style="margin:0;">No district weather observations saved yet. Run an analysis while signed in to record district-level weather conditions.</p>
+      {% endif %}
+    </div>
+  </section>
+
+  <!-- Charts Row -->
+  <section class="grid-2" aria-label="Account analytics charts">
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">Analyses by Crop</h2>
+          <p class="card-subtitle">Real distribution from your saved prediction records.</p>
+        </div>
+      </div>
+      <div class="chart-box">
+        {% if analytics and analytics.crop_wise %}
+          <canvas id="dashCropChart" aria-label="Bar chart of analyses by crop"></canvas>
+        {% else %}
+          <div class="chart-fallback">Run your first analysis to populate crop-wise trends.</div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">Monthly Analysis Activity</h2>
+          <p class="card-subtitle">Records grouped by month (UTC).</p>
+        </div>
+      </div>
+      <div class="chart-box">
+        {% if analytics and analytics.monthly_trends %}
+          <canvas id="dashTrendChart" aria-label="Line chart of monthly analysis count"></canvas>
+        {% else %}
+          <div class="chart-fallback">Monthly trends appear once analyses are saved.</div>
+        {% endif %}
+      </div>
+    </div>
+  </section>
+
+  <!-- Recent Predictions -->
+  <section class="card">
+    <div class="card-header">
+      <h2 class="card-title">Recent Yield Analyses</h2>
+      <a href="{{ url_for('dashboard.history_page') }}" class="btn btn-secondary btn-sm">View All</a>
+    </div>
+    {% if r_preds %}
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr><th>Crop</th><th>Soil</th><th>Mode</th><th class="num">Estimate</th><th>Date</th></tr>
+        </thead>
+        <tbody>
+          {% for p in r_preds %}
+          <tr>
+            <td style="text-transform:capitalize;"><strong>{{ p.crop_type }}</strong></td>
+            <td style="text-transform:capitalize;">{{ p.soil_type }}</td>
+            <td><span class="badge {% if p.prediction_mode == 'ml_model' %}badge-green{% else %}badge-amber{% endif %}">{{ p.prediction_mode }}</span></td>
+            <td class="num">{{ p.predicted_yield | fmt_num(1) if p.predicted_yield is not none else '—' }}</td>
+            <td style="font-size:0.8rem; color:var(--color-text-muted);">{{ (p.created_at or '')[:10] }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+      <div class="empty-state">
+        <h3>No analyses saved yet</h3>
+        <p>Run your first crop yield estimate or leaf screening to see your personal timeline here.</p>
+        <a href="{{ url_for('home') }}" class="btn btn-primary btn-sm">Start First Analysis</a>
+      </div>
+    {% endif %}
+  </section>
+
+  <!-- Recent Screenings -->
+  <section class="card">
+    <div class="card-header">
+      <h2 class="card-title">Recent Leaf Screenings</h2>
+      <span class="badge badge-slate">Metadata only — zero images stored</span>
+    </div>
+    {% if r_screens %}
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr><th>Crop</th><th>Result</th><th>Method</th><th>Date</th></tr>
+        </thead>
+        <tbody>
+          {% for s in r_screens %}
+          <tr>
+            <td style="text-transform:capitalize;"><strong>{{ s.crop_type }}</strong></td>
+            <td>{{ s.screening_result }}</td>
+            <td><span class="badge badge-slate">{{ s.assessment_method }}</span></td>
+            <td style="font-size:0.8rem; color:var(--color-text-muted);">{{ (s.created_at or '')[:10] }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+      <p class="form-hint" style="margin:0;">No screening records saved yet.</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    'use strict';
+    var cropWise = {{ (analytics.crop_wise if analytics is defined and analytics and analytics.crop_wise is defined else []) | tojson }};
+    var monthlyTrends = {{ (analytics.monthly_trends if analytics is defined and analytics and analytics.monthly_trends is defined else []) | tojson }};
+
+    // Opt-in guest localStorage history import banner (run after deferred app.js initializes)
+    function initGuestImport() {
+      var api = window.CropAssist || window.KisanAI;
+      if (!api || typeof api.loadHistory !== 'function') return;
+      var banner = document.getElementById('guestImportBanner');
+      var countEl = document.getElementById('guestImportCount');
+      var importBtn = document.getElementById('importGuestBtn');
+      var dismissBtn = document.getElementById('dismissGuestBtn');
+      var guestItems = api.loadHistory();
+      if (!banner || !guestItems || guestItems.length === 0) return;
+
+      countEl.textContent = String(guestItems.length);
+      banner.hidden = false;
+
+      dismissBtn.addEventListener('click', function () {
+        banner.hidden = true;
+      });
+
+      importBtn.addEventListener('click', function () {
+        importBtn.disabled = true;
+        api.apiV1Fetch('/api/v1/auth/import-guest', {
+          method: 'POST',
+          body: { consent: true, entries: guestItems }
+        }).then(function (res) {
+          if (res.ok) {
+            api.clearHistory();
+            api.showToast('Imported ' + (res.data.imported_count || 0) + ' guest entries.', 'success');
+            banner.hidden = true;
+            window.setTimeout(function () { window.location.reload(); }, 900);
+          } else {
+            api.showToast((res.data && res.data.error) || 'Import failed.', 'error');
+            importBtn.disabled = false;
+          }
+        }).catch(function () {
+          api.showToast('Network error during import.', 'error');
+          importBtn.disabled = false;
+        });
+      });
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', initGuestImport);
+    } else {
+      initGuestImport();
+    }
+
+    function renderCharts() {
+      if (typeof Chart === 'undefined') {
+        document.querySelectorAll('.chart-box').forEach(function (box) {
+          if (!box.querySelector('.chart-fallback')) {
+            box.innerHTML = '<div class="chart-fallback">Chart.js unavailable (offline or blocked). Numeric readouts remain live.</div>';
+          }
+        });
+        return;
+      }
+      var cc = document.getElementById('dashCropChart');
+      if (cc && cropWise.length) {
+        new Chart(cc, {
+          type: 'bar',
+          data: {
+            labels: cropWise.map(function (r) { return (r.crop_type || '').toUpperCase(); }),
+            datasets: [{
+              label: 'Analyses',
+              data: cropWise.map(function (r) { return Number(r.count) || 0; }),
+              backgroundColor: '#0f5132',
+              borderRadius: 6
+            }]
+          },
+          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+        });
+      }
+
+      var tc = document.getElementById('dashTrendChart');
+      if (tc && monthlyTrends.length) {
+        new Chart(tc, {
+          type: 'line',
+          data: {
+            labels: monthlyTrends.map(function (r) { return r.month || ''; }),
+            datasets: [{
+              label: 'Analyses',
+              data: monthlyTrends.map(function (r) { return Number(r.count) || 0; }),
+              borderColor: '#15803d',
+              backgroundColor: 'rgba(21,128,61,0.12)',
+              fill: true,
+              tension: 0.25
+            }]
+          },
+          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+        });
+      }
+    }
+
+    if (document.readyState === 'complete') renderCharts();
+    else window.addEventListener('load', renderCharts);
+  })();
+</script>
+{% endblock %}

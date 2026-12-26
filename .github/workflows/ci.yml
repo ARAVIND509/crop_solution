@@ -2,9 +2,9 @@ name: CI Pipeline
 
 on:
   push:
-    branches: [ main, "release/*" ]
+    branches: [ main, "release/**", "feature/**" ]
   pull_request:
-    branches: [ main ]
+    branches: [ main, "release/**" ]
 
 permissions:
   contents: read
@@ -12,6 +12,30 @@ permissions:
 jobs:
   verify-and-test:
     runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: csa_test
+          POSTGRES_PASSWORD: csa_test_password
+          POSTGRES_DB: csa_test_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U csa_test -d csa_test_db"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+
+    env:
+      TEST_DATABASE_URL: postgresql+psycopg://csa_test:csa_test_password@localhost:5432/csa_test_db
+      DIRECT_DATABASE_URL: postgresql+psycopg://csa_test:csa_test_password@localhost:5432/csa_test_db
+      DATABASE_URL: postgresql+psycopg://csa_test:csa_test_password@localhost:5432/csa_test_db
+      SECRET_KEY: ci-ephemeral-secret-key-do-not-use-in-prod
+      SESSION_COOKIE_SECURE: "false"
+      ALLOW_DESTRUCTIVE_DB_TESTS: "1"
+
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -29,6 +53,17 @@ jobs:
 
       - name: Verify versioned ML artifact & precomputed metadata
         run: python train.py --verify
+
+      - name: Verify Alembic migration up -> down -> up on PostgreSQL 16
+        run: |
+          alembic upgrade head
+          alembic downgrade base
+          alembic upgrade head
+
+      - name: Verify idempotent model seed on PostgreSQL 16
+        run: |
+          python -m db.seed
+          python -m db.seed
 
       - name: Check no stale uploads or generated audio files
         run: |
@@ -96,5 +131,5 @@ jobs:
           print("Secret scan passed: no hardcoded credentials detected.")
           EOF
 
-      - name: Run pytest regression & acceptance suite
+      - name: Run full pytest suite against PostgreSQL 16
         run: python -m pytest -v

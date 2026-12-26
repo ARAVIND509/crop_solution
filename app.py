@@ -1,12 +1,12 @@
 """
-KisanAI / Crop AI Solution (v4.0)
+Crop Solution Assistance (v4.1)
 Fast, secure, bilingual (Telugu + English) Flask Web App & REST API
-with pre-trained offline ML Yield Prediction (split-calibrated 60/20/20 pipeline),
+with pre-trained offline ML Yield Prediction (split-calibrated 60/20/20 Ridge pipeline),
 Rule-Based / Optional AI-Assisted Crop Screening, Live Open-Meteo Weather,
-Editable Farm Economics Calculator, Sliding-Window Rate Limiting,
-and On-Demand Bilingual TTS.
+Editable Farm Economics Calculator, Optional PostgreSQL Accounts & Personal Dashboard,
+Dual Sliding-Window Rate Limiting, and On-Demand Bilingual TTS.
 
-Zero runtime model training and zero CSV reading inside HTTP requests.
+Zero runtime model training, zero CSV reading, and zero migrations inside HTTP requests.
 """
 
 import base64
@@ -15,6 +15,7 @@ import io
 import logging
 import math
 import os
+import secrets
 import tempfile
 import threading
 import time
@@ -22,10 +23,19 @@ import uuid
 from typing import Deque, Dict, List, Optional, Tuple
 
 from dotenv import load_dotenv
-from flask import Flask, Response, jsonify, redirect, render_template, request, url_for
+from flask import Flask, Response, g, jsonify, redirect, render_template, request, url_for
 from PIL import Image, ImageOps, UnidentifiedImageError
+from sqlalchemy import desc, select
+from sqlalchemy.exc import SQLAlchemyError
 from werkzeug.exceptions import BadRequest
 
+from db.engine import check_db_health, init_db, is_db_configured, session_scope
+from db.models import Farm
+from routes.api_v1 import api_v1_bp
+from routes.auth import auth_bp
+from routes.dashboard import dashboard_bp
+from services.analytics_service import persist_prediction_bundle, serialize_farm
+from services.auth_service import get_csrf_token, load_current_user_into_g
 from utils.disease import detect_disease, get_screening_crops
 from utils.metrics import get_model_performance_metrics, load_precomputed_metadata
 from utils.tts import get_or_create_tts
@@ -47,21 +57,11 @@ logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
 )
-logger = logging.getLogger("KisanAI")
+logger = logging.getLogger("CropSolutionAssistance")
 
-APP_VERSION = "4.0.0"
+APP_VERSION = "4.1.0"
+SERVICE_NAME = "crop-solution-assistance"
 APP_START_TIME = time.time()
-
-# Load pre-trained ML artifact & precomputed evaluation metadata ONCE at startup
-# (never inside request handlers or health probes).
-_ARTIFACT_LOADED_AT_STARTUP = load_model_artifact()
-_METADATA_LOADED_AT_STARTUP = load_precomputed_metadata() is not None
-logger.info(
-    "Startup complete: version=%s artifact_loaded=%s metadata_loaded=%s",
-    APP_VERSION,
-    _ARTIFACT_LOADED_AT_STARTUP,
-    _METADATA_LOADED_AT_STARTUP,
-)
 
 
 def _env_bool(name: str, default: bool) -> bool:
@@ -82,11 +82,49 @@ def _env_int(name: str, default: int, min_val: int = 1) -> int:
         return default
 
 
+# Load pre-trained ML artifact, metadata, and optional DB engine ONCE at startup
+# (never trains, never reads CSV, never runs Alembic migrations!).
+_ARTIFACT_LOADED_AT_STARTUP = load_model_artifact()
+_METADATA_LOADED_AT_STARTUP = load_precomputed_metadata() is not None
+_DB_CONFIGURED_AT_STARTUP = init_db()
+logger.info(
+    "Startup complete: service=%s version=%s artifact_loaded=%s metadata_loaded=%s db_configured=%s",
+    SERVICE_NAME,
+    APP_VERSION,
+    _ARTIFACT_LOADED_AT_STARTUP,
+    _METADATA_LOADED_AT_STARTUP,
+    _DB_CONFIGURED_AT_STARTUP,
+)
+
+_secret_key = os.environ.get("SECRET_KEY", "").strip()
+if not _secret_key:
+    _secret_key = secrets.token_hex(32)
+    logger.warning(
+        "SECRET_KEY is not set; using an ephemeral per-process key (set SECRET_KEY in production)."
+    )
+
 app = Flask(__name__)
+app.config["SECRET_KEY"] = _secret_key
+app.config["APP_VERSION"] = APP_VERSION
+app.config["SESSION_COOKIE_HTTPONLY"] = True
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+_cookie_secure_env = os.environ.get("SESSION_COOKIE_SECURE")
+if _cookie_secure_env is not None:
+    app.config["SESSION_COOKIE_SECURE"] = _cookie_secure_env.strip().lower() in (
+        "1",
+        "true",
+        "yes",
+        "on",
+    )
+else:
+    app.config["SESSION_COOKIE_SECURE"] = False  # local dev safe; set true on HTTPS Render
+
 MAX_IMAGE_BYTES = 5 * 1024 * 1024  # 5 MB strict cap
 app.config["MAX_CONTENT_LENGTH"] = MAX_IMAGE_BYTES
 app.config["RATE_LIMIT_ENABLED"] = _env_bool("RATE_LIMIT_ENABLED", True)
 app.config["RATE_LIMIT_PER_MINUTE"] = _env_int("RATE_LIMIT_PER_MINUTE", 60, min_val=1)
+app.config["AUTH_RATE_LIMIT_ENABLED"] = _env_bool("AUTH_RATE_LIMIT_ENABLED", True)
+app.config["AUTH_RATE_LIMIT_PER_MINUTE"] = _env_int("AUTH_RATE_LIMIT_PER_MINUTE", 10, min_val=1)
 
 PRIVATE_UPLOAD_DIR = os.path.join(tempfile.gettempdir(), "kisanai_uploads")
 ALLOWED_EXTENSIONS = {"png", "jpg", "jpeg", "webp"}
@@ -109,9 +147,11 @@ COST_FIELDS = ("seed", "labour", "fertilizer", "irrigation", "other")
 # Rate limiter configuration (in-memory, thread-safe sliding window)
 RATE_LIMIT_WINDOW_SECONDS = 60.0
 RATE_LIMIT_PATHS = {"/api/predict", "/predict", "/api/tts", "/api/weather", "/api/finance"}
+AUTH_RATE_LIMIT_PATHS = {"/login", "/register", "/api/v1/auth/login", "/api/v1/auth/register"}
 _RATE_LIMIT_MAX_CLIENTS = 5000
 _rate_limit_lock = threading.Lock()
 _rate_limit_buckets: Dict[str, Deque[float]] = {}
+_auth_rate_limit_buckets: Dict[str, Deque[float]] = {}
 
 # Bilingual crop & soil catalogs (no OS emojis in data labels)
 CROP_TRANSLATIONS: Dict[str, Dict[str, str]] = {
@@ -156,6 +196,9 @@ SYMPTOM_OPTIONS: List[Dict[str, str]] = [
     {"value": "worm holes caterpillar", "te": "పురుగు రంధ్రాలు", "en": "Worm / Pest Holes"},
 ]
 
+app.config["CROP_CATALOG"] = CROP_TRANSLATIONS
+app.config["SOIL_CATALOG"] = SOIL_TRANSLATIONS
+
 SCREENING_CROPS_SET = set(get_screening_crops())
 ML_CROPS_DICT = {k: CROP_TRANSLATIONS[k] for k in ML_SUPPORTED_CROPS if k in CROP_TRANSLATIONS}
 EXTENDED_CROPS_DICT = {k: v for k, v in CROP_TRANSLATIONS.items() if k not in ML_SUPPORTED_CROPS}
@@ -176,11 +219,17 @@ CONTENT_SECURITY_POLICY = (
     "frame-ancestors 'none'"
 )
 
+# Register v4.1 optional account, personal dashboard, and REST v1 blueprints
+app.register_blueprint(auth_bp)
+app.register_blueprint(api_v1_bp)
+app.register_blueprint(dashboard_bp)
+
 
 def reset_rate_limiter() -> None:
-    """Clears in-memory rate-limit counters (intended for unit tests)."""
+    """Clears both general and auth rate-limit counters (intended for unit tests)."""
     with _rate_limit_lock:
         _rate_limit_buckets.clear()
+        _auth_rate_limit_buckets.clear()
 
 
 def _get_client_ip() -> str:
@@ -192,24 +241,23 @@ def _get_client_ip() -> str:
     return (request.remote_addr or "unknown")[:64]
 
 
-def _check_rate_limit(client_ip: str, limit: int) -> Tuple[bool, int]:
+def _check_bucket_rate_limit(
+    buckets: Dict[str, Deque[float]], client_ip: str, limit: int
+) -> Tuple[bool, int]:
     """Returns (allowed, retry_after_seconds)."""
     now = time.monotonic()
     cutoff = now - RATE_LIMIT_WINDOW_SECONDS
 
     with _rate_limit_lock:
-        # Bound memory by pruning stale clients if bucket count grows large
-        if len(_rate_limit_buckets) > _RATE_LIMIT_MAX_CLIENTS:
-            stale_keys = [
-                ip for ip, dq in _rate_limit_buckets.items() if not dq or dq[-1] <= cutoff
-            ]
+        if len(buckets) > _RATE_LIMIT_MAX_CLIENTS:
+            stale_keys = [ip for ip, dq in buckets.items() if not dq or dq[-1] <= cutoff]
             for ip in stale_keys:
-                _rate_limit_buckets.pop(ip, None)
+                buckets.pop(ip, None)
 
-        dq = _rate_limit_buckets.get(client_ip)
+        dq = buckets.get(client_ip)
         if dq is None:
             dq = collections.deque()
-            _rate_limit_buckets[client_ip] = dq
+            buckets[client_ip] = dq
 
         while dq and dq[0] <= cutoff:
             dq.popleft()
@@ -222,21 +270,8 @@ def _check_rate_limit(client_ip: str, limit: int) -> Tuple[bool, int]:
         return True, 0
 
 
-@app.before_request
-def enforce_rate_limit():
-    if not app.config.get("RATE_LIMIT_ENABLED", True):
-        return None
-    if request.path not in RATE_LIMIT_PATHS:
-        return None
-    if request.path == "/predict" and request.method != "POST":
-        return None
-
-    limit = max(1, int(app.config.get("RATE_LIMIT_PER_MINUTE", 60)))
-    allowed, retry_after = _check_rate_limit(_get_client_ip(), limit)
-    if allowed:
-        return None
-
-    if request.path.startswith("/api/"):
+def _rate_limited_response(retry_after: int, force_json: bool = False) -> Response:
+    if force_json or request.path.startswith("/api/"):
         resp = jsonify({
             "success": False,
             "error": "Rate limit exceeded. Please wait before retrying.",
@@ -259,6 +294,51 @@ def enforce_rate_limit():
         )
     resp.headers["Retry-After"] = str(retry_after)
     return resp
+
+
+@app.before_request
+def before_request_pipeline():
+    # 1. Auth rate limiter (stricter limit on login/register POSTs)
+    if request.method == "POST" and request.path in AUTH_RATE_LIMIT_PATHS:
+        if app.config.get("AUTH_RATE_LIMIT_ENABLED", True):
+            auth_limit = max(1, int(app.config.get("AUTH_RATE_LIMIT_PER_MINUTE", 10)))
+            allowed, retry_after = _check_bucket_rate_limit(
+                _auth_rate_limit_buckets, _get_client_ip(), auth_limit
+            )
+            if not allowed:
+                return _rate_limited_response(retry_after)
+
+    # 2. General API/analysis rate limiter (health probes remain exempt!)
+    if app.config.get("RATE_LIMIT_ENABLED", True) and request.path in RATE_LIMIT_PATHS:
+        if not (request.path == "/predict" and request.method != "POST"):
+            limit = max(1, int(app.config.get("RATE_LIMIT_PER_MINUTE", 60)))
+            allowed, retry_after = _check_bucket_rate_limit(
+                _rate_limit_buckets, _get_client_ip(), limit
+            )
+            if not allowed:
+                return _rate_limited_response(retry_after)
+
+    # 3. Resolve optional signed-in user (no-op for guests and when DB unconfigured)
+    if not request.path.startswith("/static/") and request.path != "/health/live":
+        load_current_user_into_g()
+    else:
+        g.current_user = None
+        g.current_user_id = None
+        g.current_session_token = None
+    return None
+
+
+@app.context_processor
+def inject_global_template_context():
+    if request.path.startswith("/static/"):
+        return {}
+    return {
+        "current_user": g.get("current_user"),
+        "csrf_token": get_csrf_token,
+        "db_configured": is_db_configured(),
+        "brand_name": "Crop Solution Assistance",
+        "brand_name_te": "పంట పరిష్కార సహాయకుడు",
+    }
 
 
 @app.template_filter("fmt_num")
@@ -360,8 +440,6 @@ def _validate_and_process_image(
     Validates uploaded image using extension, size cap, and Pillow magic bytes.
     Strips EXIF/metadata, enforces MAX_IMAGE_SIDE, writes to PRIVATE_UPLOAD_DIR
     (deleted immediately after screening), and returns an inline data URI preview.
-
-    Returns (temp_abs_path, preview_data_uri, error_message, http_status).
     """
     if not file_storage or not file_storage.filename:
         return None, None, None, 200
@@ -446,11 +524,6 @@ def _parse_bounded_float(
     field_name: str,
     decimals: int = 2,
 ) -> Tuple[Optional[float], Optional[str], bool]:
-    """
-    Parses a finite numeric value within [min_val, max_val].
-    Returns (value, error_message, was_provided).
-    Rejects booleans, non-numeric strings, NaN, Infinity, and -Infinity.
-    """
     if raw_value is None or (isinstance(raw_value, str) and raw_value.strip() == ""):
         return default, None, False
     if isinstance(raw_value, bool):
@@ -469,7 +542,6 @@ def _parse_bounded_float(
 def _parse_optional_finance_inputs(
     data,
 ) -> Tuple[Optional[float], Optional[Dict[str, Optional[float]]], Optional[str]]:
-    """Parses optional user-entered selling price and cost breakdown without inventing defaults."""
     selling_price, err, _ = _parse_bounded_float(
         data.get("selling_price_per_kg"),
         default=None,
@@ -487,7 +559,6 @@ def _parse_optional_finance_inputs(
     costs: Dict[str, Optional[float]] = {}
     any_cost = False
     for key in COST_FIELDS:
-        raw = None
         if isinstance(nested_costs, dict) and key in nested_costs:
             raw = nested_costs.get(key)
         else:
@@ -517,6 +588,25 @@ def _normalize_source_tag(raw_source: Optional[str], was_provided: bool) -> str:
     return "user"
 
 
+def _get_user_farms_safe() -> List[dict]:
+    if not g.get("current_user_id") or not is_db_configured():
+        return []
+    try:
+        with session_scope() as db:
+            farms = (
+                db.execute(
+                    select(Farm)
+                    .where(Farm.user_id == g.current_user_id)
+                    .order_by(desc(Farm.created_at))
+                )
+                .scalars()
+                .all()
+            )
+            return [serialize_farm(f) for f in farms]
+    except SQLAlchemyError:
+        return []
+
+
 def _home_context(error: Optional[str] = None) -> dict:
     default_district = "guntur"
     weather = get_district_weather(default_district)
@@ -541,6 +631,7 @@ def _home_context(error: Optional[str] = None) -> dict:
         artifact_info=artifact,
         units_verified=artifact.get("units_verified", False),
         yield_unit_label=artifact.get("yield_unit_label", "yield units (unverified)"),
+        user_farms=_get_user_farms_safe(),
     )
 
 
@@ -556,14 +647,12 @@ def _build_analysis_payload(
     selling_price_per_kg: Optional[float] = None,
     costs: Optional[Dict[str, Optional[float]]] = None,
 ) -> dict:
-    # 1. Honest disease screening pipeline
     disease_result = detect_disease(
         image_path=image_abs_path,
         crop_type=crop_type,
         symptoms=symptoms,
     )
 
-    # 2. Pre-trained ML yield prediction (never substitutes unknown categories)
     yield_detail = predict_crop_yield_detailed(
         rainfall=rainfall,
         temperature=temperature,
@@ -576,7 +665,6 @@ def _build_analysis_payload(
         yield_value = yield_detail.get("yield_per_acre_kg")
     total_yield = round(yield_value * acre, 1) if yield_value is not None else None
 
-    # 3. Transparent user-entered economics (never fabricates prices or costs)
     economics = calculate_economics(
         total_yield_kg=total_yield,
         selling_price_per_kg=selling_price_per_kg,
@@ -659,7 +747,7 @@ def _serialize_category_list(mapping: Dict[str, Dict[str, str]], ml_set: set, is
 
 @app.route("/")
 def home():
-    """Renders the main bilingual KisanAI advisor & screening dashboard."""
+    """Renders the main bilingual Crop Solution Assistance advisor dashboard."""
     return render_template("index.html", **_home_context())
 
 
@@ -700,6 +788,7 @@ def api_docs():
         screening_crops=sorted(SCREENING_CROPS_SET),
         artifact_info=artifact,
         rate_limit_per_minute=app.config.get("RATE_LIMIT_PER_MINUTE", 60),
+        auth_rate_limit_per_minute=app.config.get("AUTH_RATE_LIMIT_PER_MINUTE", 10),
         app_version=APP_VERSION,
     )
 
@@ -754,7 +843,6 @@ def predict():
         "district": district if district in DISTRICT_COORDINATES else "default",
     }
 
-    # Validate & process leaf photo privately (never written to static/uploads/)
     temp_img_path, image_data_uri, upload_err, upload_status = _validate_and_process_image(
         request.files.get("image")
     )
@@ -786,6 +874,58 @@ def predict():
     dis = payload["disease"]
     units_verified = yield_detail.get("units_verified", False)
     yield_unit_label = yield_detail.get("yield_unit_label", "yield units (unverified)")
+
+    # Optional persistence for signed-in users (graceful fallback if DB unavailable)
+    saved_to_account = False
+    saved_prediction_id = None
+    db_warning = None
+
+    if g.get("current_user_id") is not None:
+        if not is_db_configured():
+            db_warning = "Database temporarily unavailable — analysis NOT saved to your account."
+        else:
+            try:
+                farm_uuid = None
+                raw_farm_id = (request.form.get("farm_id") or "").strip()
+                if raw_farm_id:
+                    try:
+                        cand = uuid.UUID(raw_farm_id)
+                        with session_scope() as check_db:
+                            exists = check_db.execute(
+                                select(Farm.id).where(
+                                    Farm.id == cand, Farm.user_id == g.current_user_id
+                                )
+                            ).scalar_one_or_none()
+                            if exists is not None:
+                                farm_uuid = cand
+                    except (ValueError, TypeError):
+                        farm_uuid = None
+
+                with session_scope() as db:
+                    saved = persist_prediction_bundle(
+                        db=db,
+                        user_id=g.current_user_id,
+                        crop_type=crop_type,
+                        soil_type=soil_type,
+                        rainfall=rainfall,
+                        temperature=temperature,
+                        soil_quality=soil_quality,
+                        acre=acre,
+                        district=district if district in DISTRICT_COORDINATES else None,
+                        yield_detail=yield_detail,
+                        economics=econ,
+                        disease=dis,
+                        input_sources=input_sources,
+                        farm_id=farm_uuid,
+                        weather_snapshot=None,
+                        selling_price_raw=selling_price,
+                        costs_raw=costs,
+                    )
+                    saved_to_account = True
+                    saved_prediction_id = saved.get("prediction_id")
+            except SQLAlchemyError:
+                logger.warning("Could not persist signed-in prediction due to DB error.")
+                db_warning = "Database temporarily unavailable — analysis NOT saved to your account."
 
     te_speech, en_speech = _build_speech_texts(
         crop_info=crop_info,
@@ -833,6 +973,9 @@ def predict():
         ml_crop_ids=list(ML_SUPPORTED_CROPS),
         ml_soil_ids=list(ML_SUPPORTED_SOILS),
         artifact_info=get_artifact_info(),
+        saved_to_account=saved_to_account,
+        saved_prediction_id=saved_prediction_id,
+        db_warning=db_warning,
         app_version=APP_VERSION,
     )
 
@@ -868,7 +1011,7 @@ def weather_endpoint():
 
 @app.route("/api/predict", methods=["POST"])
 def api_predict():
-    """Strictly validated REST JSON API for scenario simulation and external clients."""
+    """Strictly validated guest-accessible REST JSON API."""
     if request.is_json:
         try:
             data = request.get_json(silent=False)
@@ -1108,10 +1251,10 @@ def api_crops():
 
 @app.route("/health/live")
 def health_live():
-    """Lightweight liveness probe (never touches ML artifact or disk)."""
+    """Lightweight liveness probe (never touches ML artifact or DB)."""
     return jsonify({
         "status": "alive",
-        "service": "kisanai-crop-solution",
+        "service": SERVICE_NAME,
         "version": APP_VERSION,
         "uptime_seconds": round(time.time() - APP_START_TIME, 1),
     }), 200
@@ -1119,13 +1262,15 @@ def health_live():
 
 @app.route("/health/ready")
 def health_ready():
-    """Readiness probe: 200 only when pre-trained ML artifact is loaded, else 503."""
+    """Readiness probe: 200 when ML artifact loaded; reports sanitized database_status."""
     loaded = is_model_loaded()
     info = get_artifact_info() if loaded else {}
     metadata_loaded = load_precomputed_metadata() is not None
+    db_status = check_db_health().get("status", "not_configured")
     status_code = 200 if loaded else 503
     return jsonify({
         "status": "ready" if loaded else "not_ready",
+        "service": SERVICE_NAME,
         "model_loaded": loaded,
         "model_id": info.get("model_id"),
         "model_name": info.get("model_name"),
@@ -1134,6 +1279,7 @@ def health_ready():
         "units_verified": info.get("units_verified", False),
         "yield_unit_label": info.get("yield_unit_label", "yield units (unverified)"),
         "metadata_loaded": metadata_loaded,
+        "database_status": db_status,
         "vision_api_configured": _is_vision_api_configured(),
         "version": APP_VERSION,
     }), status_code
@@ -1141,13 +1287,14 @@ def health_ready():
 
 @app.route("/health")
 def health():
-    """Lightweight compatibility health endpoint (never triggers training)."""
+    """Lightweight compatibility health endpoint (never trains; sanitized DB status)."""
     loaded = is_model_loaded()
     cats = get_supported_categories()
     metadata_loaded = load_precomputed_metadata() is not None
+    db_status = check_db_health().get("status", "not_configured")
     return jsonify({
         "status": "healthy" if loaded else "degraded",
-        "service": "kisanai-crop-solution",
+        "service": SERVICE_NAME,
         "version": APP_VERSION,
         "ml_model_loaded": loaded,
         "model_id": cats.get("model_id"),
@@ -1156,6 +1303,7 @@ def health():
         "units_verified": cats.get("units_verified", False),
         "yield_unit_label": cats.get("yield_unit_label", "yield units (unverified)"),
         "metadata_loaded": metadata_loaded,
+        "database_status": db_status,
         "vision_api_configured": _is_vision_api_configured(),
         "uptime_seconds": round(time.time() - APP_START_TIME, 1),
     }), 200
@@ -1176,6 +1324,12 @@ def robots():
         "Disallow: /api/predict\n"
         "Disallow: /api/finance\n"
         "Disallow: /api/tts\n"
+        "Disallow: /api/v1/\n"
+        "Disallow: /dashboard\n"
+        "Disallow: /farms\n"
+        "Disallow: /history\n"
+        "Disallow: /harvests\n"
+        "Disallow: /profile\n"
     )
     return Response(body, mimetype="text/plain")
 

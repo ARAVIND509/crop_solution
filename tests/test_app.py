@@ -65,7 +65,7 @@ def test_health_live_fast_and_exempt(client):
     assert resp.status_code == 200
     data = resp.get_json()
     assert data["status"] == "alive"
-    assert data["version"] == "4.0.0"
+    assert data["version"] == "4.1.0"
     assert "uptime_seconds" in data
 
 
@@ -93,7 +93,7 @@ def test_health_compat_endpoint(client):
     assert resp.status_code == 200
     data = resp.get_json()
     assert data["status"] == "healthy"
-    assert data["version"] == "4.0.0"
+    assert data["version"] == "4.1.0"
     assert data["ml_model_loaded"] is True
     assert data["units_verified"] is False
     assert "vision_api_configured" in data
@@ -104,7 +104,7 @@ def test_info_and_static_routes(client):
     for route in ("/", "/methodology", "/api-docs"):
         resp = client.get(route)
         assert resp.status_code == 200, f"{route} returned {resp.status_code}"
-        assert b"KisanAI" in resp.data
+        assert b"Crop Solution Assistance" in resp.data
 
     fav = client.get("/favicon.ico")
     assert fav.status_code in (301, 302)

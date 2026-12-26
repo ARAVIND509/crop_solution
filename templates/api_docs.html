@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}REST API Docs — KisanAI{% endblock %}
+{% block title %}REST API Docs — Crop Solution Assistance{% endblock %}
 
 {% block content %}
 <div class="container stack-lg">
@@ -206,6 +206,36 @@
       <pre class="code-block">curl -X POST {{ request.url_root.rstrip('/') }}/api/tts \
   -H "Content-Type: application/json" \
   -d '{"text": "Field analysis completed.", "lang": "en"}'</pre>
+    </article>
+
+    <!-- v4.1 Authenticated Account & Analytics API -->
+    <article class="card">
+      <div class="card-header">
+        <div class="card-title-group">
+          <span class="method-badge method-post">v1</span>
+          <span class="endpoint-path">/api/v1/* (Optional Account, Farms, History &amp; Analytics)</span>
+        </div>
+        <span class="badge badge-blue">Cookie Session + X-CSRF-Token</span>
+      </div>
+      <p style="margin:0 0 12px; color:var(--color-text-secondary); font-size:0.92rem;">
+        Guest routes above require zero login. Optional authenticated accounts unlock PostgreSQL persistence via HttpOnly <code>csa_session</code> cookies (SHA-256 hashed in DB) and CSRF-protected mutations (<code>X-CSRF-Token</code> header). All resources enforce strict <code>user_id</code> ownership (<code>404</code> on foreign IDs).
+      </p>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>Endpoint</th><th>Methods</th><th>Purpose</th></tr></thead>
+          <tbody>
+            <tr><td><code>/api/v1/auth/register</code> · <code>/login</code> · <code>/logout</code></td><td>POST</td><td>bcrypt accounts, session create/revoke (10 req/min auth limit)</td></tr>
+            <tr><td><code>/api/v1/auth/me</code></td><td>GET, PATCH, DELETE</td><td>Profile read/update, password-confirmed cascade delete</td></tr>
+            <tr><td><code>/api/v1/auth/import-guest</code></td><td>POST</td><td>Explicit opt-in guest history import (requires <code>consent: true</code>)</td></tr>
+            <tr><td><code>/api/v1/farms</code> · <code>/farms/&lt;id&gt;</code></td><td>GET, POST, PATCH, DELETE</td><td>Multi-farm CRUD with duplicate-name protection (<code>409</code>)</td></tr>
+            <tr><td><code>/api/v1/predictions</code> · <code>/predictions/&lt;id&gt;</code></td><td>GET, DELETE</td><td>Searchable, filtered, paginated analysis history</td></tr>
+            <tr><td><code>/api/v1/harvests</code> · <code>/harvests/&lt;id&gt;</code></td><td>GET, POST, PATCH</td><td>Actual harvest logging (<code>actual_yield=0</code> supported)</td></tr>
+            <tr><td><code>/api/v1/feedback</code></td><td>POST</td><td>Ratings (1–5), corrections, opt-in research consent</td></tr>
+            <tr><td><code>/api/v1/dashboard</code> · <code>/analytics</code></td><td>GET</td><td>Real DB KPIs &amp; unit-safe actual-vs-predicted analytics</td></tr>
+            <tr><td><code>/api/v1/export?format=json|csv</code></td><td>GET</td><td>Download user data (CSV formula-injection neutralized)</td></tr>
+          </tbody>
+        </table>
+      </div>
     </article>
 
     <!-- Error Codes Reference -->

@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+
+{% block title %}Profile &amp; Data — Crop Solution Assistance{% endblock %}
+
+{% block content %}
+{% set u = user | default(current_user) %}
+<div class="container-narrow stack-lg">
+  <section class="hero-banner" aria-labelledby="prof-heading">
+    <div>
+      <div class="hero-eyebrow"><span>Account Settings</span></div>
+      <h1 id="prof-heading" class="hero-title">Profile &amp; Data Controls</h1>
+      <p class="hero-desc">{{ u.email if u else '' }} · Manage your preferences, export all records, or permanently delete your account.</p>
+    </div>
+  </section>
+
+  <!-- Update Profile -->
+  <section class="card" aria-labelledby="prof-update-title">
+    <div class="card-header">
+      <h2 id="prof-update-title" class="card-title">Personal Details</h2>
+    </div>
+    <form id="profileForm" class="form-grid">
+      <div class="form-field">
+        <label for="prof_name" class="form-label">Full Name</label>
+        <input id="prof_name" type="text" required maxlength="120" value="{{ u.full_name if u else '' }}" class="form-input">
+      </div>
+      <div class="form-field">
+        <label for="prof_lang" class="form-label">Preferred Language</label>
+        <select id="prof_lang" class="form-select">
+          <option value="en" {% if u and u.preferred_language == 'en' %}selected{% endif %}>English</option>
+          <option value="te" {% if u and u.preferred_language == 'te' %}selected{% endif %}>తెలుగు (Telugu)</option>
+        </select>
+      </div>
+      <div class="form-field full" style="display:flex; flex-direction:row; justify-content:flex-end;">
+        <button type="submit" class="btn btn-primary">Save Changes</button>
+      </div>
+    </form>
+  </section>
+
+  <!-- Data Export -->
+  <section class="card" aria-labelledby="export-title">
+    <div class="card-header">
+      <h2 id="export-title" class="card-title">Export Your Data</h2>
+    </div>
+    <p class="card-subtitle" style="margin-bottom:14px;">Download your farms, predictions, screenings, financial estimates, harvests, and feedback. CSV exports neutralize spreadsheet formula injection.</p>
+    <div class="action-bar">
+      <a href="/api/v1/export?format=json" class="btn btn-secondary btn-sm">Download JSON</a>
+      <a href="/api/v1/export?format=csv" class="btn btn-secondary btn-sm">Download CSV</a>
+    </div>
+  </section>
+
+  <!-- Password-Confirmed Account Deletion -->
+  <section class="danger-zone" aria-labelledby="delete-acct-title">
+    <h2 id="delete-acct-title" style="margin:0 0 6px; font-size:1.12rem; font-weight:800;">Delete Account</h2>
+    <p style="margin:0 0 14px; font-size:0.9rem; color:#7f1d1d;">
+      Permanently removes your account and cascades deletion across all saved farms, predictions, screenings, financial estimates, harvests, feedback, and active sessions. This cannot be undone.
+    </p>
+    <form id="deleteAccountForm" class="stack-md" style="max-width:420px;">
+      <div class="form-field">
+        <label for="del_password" class="form-label" style="color:#7f1d1d;">Confirm Password</label>
+        <input id="del_password" type="password" required autocomplete="current-password" placeholder="Enter your password to confirm" class="form-input">
+      </div>
+      <button type="submit" class="btn btn-danger-outline btn-sm" style="align-self:flex-start;">Permanently Delete Account</button>
+    </form>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    'use strict';
+    document.getElementById('profileForm').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var lang = document.getElementById('prof_lang').value;
+      window.CropAssist.apiV1Fetch('/api/v1/auth/me', {
+        method: 'PATCH',
+        body: {
+          full_name: document.getElementById('prof_name').value.trim(),
+          preferred_language: lang
+        }
+      }).then(function (res) {
+        if (res.ok) {
+          window.CropAssist.applyLanguage(lang);
+          window.CropAssist.showToast('Profile updated.', 'success');
+        } else {
+          window.CropAssist.showToast((res.data && res.data.error) || 'Update failed.', 'error');
+        }
+      });
+    });
+
+    document.getElementById('deleteAccountForm').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var pw = document.getElementById('del_password').value;
+      window.CropAssist.apiV1Fetch('/api/v1/auth/me', {
+        method: 'DELETE',
+        body: { password: pw }
+      }).then(function (res) {
+        if (res.ok) {
+          window.CropAssist.showToast('Account deleted.', 'success');
+          window.setTimeout(function () { window.location.href = '/'; }, 800);
+        } else {
+          window.CropAssist.showToast((res.data && res.data.error) || 'Incorrect password or delete failed.', 'error');
+        }
+      });
+    });
+  })();
+</script>
+{% endblock %}

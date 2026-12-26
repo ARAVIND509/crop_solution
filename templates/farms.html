@@ -1,0 +1,204 @@
+{% extends "base.html" %}
+
+{% block title %}My Farms — Crop Solution Assistance{% endblock %}
+
+{% block content %}
+<div class="container stack-lg">
+  <section class="hero-banner" aria-labelledby="farms-heading">
+    <div>
+      <div class="hero-eyebrow"><span>Farm Management</span></div>
+      <h1 id="farms-heading" class="hero-title">My Farms</h1>
+      <p class="hero-desc">Save and organize multiple farms to tag future yield estimates and actual harvest outcomes.</p>
+    </div>
+    <button type="button" id="openNewFarmBtn" class="btn btn-primary btn-sm">Add Farm</button>
+  </section>
+
+  <!-- Create / Edit Farm Form Card -->
+  <section id="farmFormCard" class="card" hidden aria-labelledby="farm-form-title">
+    <div class="card-header">
+      <h2 id="farm-form-title" class="card-title">Add New Farm</h2>
+      <button type="button" id="cancelFarmBtn" class="btn btn-ghost btn-sm">Cancel</button>
+    </div>
+    <form id="farmForm" class="form-grid">
+      <input type="hidden" id="farmEditId" value="">
+      <div class="form-field">
+        <label for="farm_name" class="form-label">Farm Name</label>
+        <input id="farm_name" type="text" required maxlength="120" placeholder="e.g., East Canal Plot" class="form-input">
+      </div>
+      <div class="form-field">
+        <label for="farm_state" class="form-label">State</label>
+        <input id="farm_state" type="text" required maxlength="80" value="Andhra Pradesh" class="form-input">
+      </div>
+      <div class="form-field">
+        <label for="farm_district" class="form-label">District</label>
+        <select id="farm_district" class="form-select" required>
+          {% for key, info in districts.items() %}
+            <option value="{{ key }}">{{ info.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-field">
+        <label for="farm_area" class="form-label">Area (acres)</label>
+        <input id="farm_area" type="number" step="0.1" min="0.1" required value="2.0" class="form-input">
+      </div>
+      <div class="form-field full">
+        <label for="farm_soil" class="form-label">Primary Soil Type</label>
+        <select id="farm_soil" class="form-select" required>
+          {% for sid, meta in soils.items() %}
+            <option value="{{ sid }}">{{ meta.en }} — {{ meta.te }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-field full" style="display:flex; flex-direction:row; justify-content:flex-end; gap:10px;">
+        <button type="submit" id="saveFarmBtn" class="btn btn-primary">Save Farm</button>
+      </div>
+    </form>
+  </section>
+
+  <!-- Farms List -->
+  <section class="card">
+    <div class="card-header">
+      <h2 class="card-title">Saved Farms ({{ farms | length }})</h2>
+    </div>
+    {% if farms %}
+    <div class="grid-2">
+      {% for f in farms %}
+      <article class="card card-tight card-muted" style="box-shadow:none;">
+        <div class="card-header" style="margin-bottom:8px;">
+          <div>
+            <h3 style="margin:0; font-size:1.05rem;">{{ f.farm_name }}</h3>
+            <div class="form-hint">{{ f.district | capitalize }}, {{ f.state }}</div>
+          </div>
+          <span class="badge badge-green">{{ f.area_acres }} acres</span>
+        </div>
+        <div class="form-hint" style="margin-bottom:12px;">Soil: <strong style="text-transform:capitalize;">{{ f.soil_type }}</strong></div>
+        <div class="action-bar">
+          <button type="button" class="btn btn-secondary btn-sm"
+                  data-edit-farm="{{ f.id }}"
+                  data-farm-name="{{ f.farm_name }}"
+                  data-farm-state="{{ f.state }}"
+                  data-farm-district="{{ f.district }}"
+                  data-farm-area="{{ f.area_acres }}"
+                  data-farm-soil="{{ f.soil_type }}">Edit</button>
+          <button type="button" class="btn btn-danger-outline btn-sm" data-delete-farm="{{ f.id }}" data-delete-name="{{ f.farm_name }}">Delete</button>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-state">
+      <h3>No farms saved yet</h3>
+      <p>Create a farm profile to organize analyses and track actual harvests across seasons.</p>
+      <button type="button" id="emptyNewFarmBtn" class="btn btn-primary btn-sm">Add Your First Farm</button>
+    </div>
+    {% endif %}
+  </section>
+</div>
+
+<!-- Inline Confirm Delete Modal (zero alert()/confirm()) -->
+<div id="deleteFarmModal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="deleteFarmTitle">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h2 id="deleteFarmTitle" class="modal-title">Delete Farm</h2>
+      <button type="button" id="closeDeleteFarmModal" class="btn btn-ghost btn-sm" aria-label="Close">×</button>
+    </div>
+    <p style="margin:0; color:var(--color-text-secondary);">
+      Remove <strong id="deleteFarmLabel"></strong>? Linked historical predictions will remain saved without a farm tag.
+    </p>
+    <div class="modal-foot">
+      <button type="button" id="cancelDeleteFarm" class="btn btn-secondary btn-sm">Cancel</button>
+      <button type="button" id="confirmDeleteFarm" class="btn btn-danger-outline btn-sm">Confirm Delete</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    'use strict';
+    var card = document.getElementById('farmFormCard');
+    var form = document.getElementById('farmForm');
+    var title = document.getElementById('farm-form-title');
+    var editId = document.getElementById('farmEditId');
+    var deleteModal = document.getElementById('deleteFarmModal');
+    var deleteTargetId = null;
+
+    function openCreate() {
+      editId.value = '';
+      form.reset();
+      title.textContent = 'Add New Farm';
+      card.hidden = false;
+      document.getElementById('farm_name').focus();
+    }
+
+    var openBtn = document.getElementById('openNewFarmBtn');
+    var emptyBtn = document.getElementById('emptyNewFarmBtn');
+    if (openBtn) openBtn.addEventListener('click', openCreate);
+    if (emptyBtn) emptyBtn.addEventListener('click', openCreate);
+    document.getElementById('cancelFarmBtn').addEventListener('click', function () { card.hidden = true; });
+
+    document.querySelectorAll('[data-edit-farm]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        editId.value = btn.getAttribute('data-edit-farm');
+        document.getElementById('farm_name').value = btn.getAttribute('data-farm-name');
+        document.getElementById('farm_state').value = btn.getAttribute('data-farm-state');
+        document.getElementById('farm_district').value = btn.getAttribute('data-farm-district');
+        document.getElementById('farm_area').value = btn.getAttribute('data-farm-area');
+        document.getElementById('farm_soil').value = btn.getAttribute('data-farm-soil');
+        title.textContent = 'Edit Farm';
+        card.hidden = false;
+        card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    });
+
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var id = editId.value;
+      var payload = {
+        farm_name: document.getElementById('farm_name').value.trim(),
+        state: document.getElementById('farm_state').value.trim(),
+        district: document.getElementById('farm_district').value,
+        area_acres: Number(document.getElementById('farm_area').value),
+        soil_type: document.getElementById('farm_soil').value
+      };
+      var url = id ? '/api/v1/farms/' + encodeURIComponent(id) : '/api/v1/farms';
+      var method = id ? 'PATCH' : 'POST';
+
+      window.CropAssist.apiV1Fetch(url, { method: method, body: payload }).then(function (res) {
+        if (res.ok) {
+          window.CropAssist.showToast(id ? 'Farm updated.' : 'Farm created.', 'success');
+          window.setTimeout(function () { window.location.reload(); }, 500);
+        } else {
+          window.CropAssist.showToast((res.data && res.data.error) || 'Could not save farm.', 'error');
+        }
+      });
+    });
+
+    document.querySelectorAll('[data-delete-farm]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        deleteTargetId = btn.getAttribute('data-delete-farm');
+        document.getElementById('deleteFarmLabel').textContent = btn.getAttribute('data-delete-name');
+        deleteModal.hidden = false;
+      });
+    });
+
+    function closeDelete() { deleteModal.hidden = true; deleteTargetId = null; }
+    document.getElementById('closeDeleteFarmModal').addEventListener('click', closeDelete);
+    document.getElementById('cancelDeleteFarm').addEventListener('click', closeDelete);
+    document.getElementById('confirmDeleteFarm').addEventListener('click', function () {
+      if (!deleteTargetId) return;
+      window.CropAssist.apiV1Fetch('/api/v1/farms/' + encodeURIComponent(deleteTargetId), { method: 'DELETE' })
+        .then(function (res) {
+          closeDelete();
+          if (res.ok) {
+            window.CropAssist.showToast('Farm deleted.', 'success');
+            window.setTimeout(function () { window.location.reload(); }, 500);
+          } else {
+            window.CropAssist.showToast((res.data && res.data.error) || 'Delete failed.', 'error');
+          }
+        });
+    });
+  })();
+</script>
+{% endblock %}

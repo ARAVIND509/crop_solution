@@ -1,0 +1,161 @@
+{% extends "base.html" %}
+
+{% block title %}Actual Harvests — Crop Solution Assistance{% endblock %}
+
+{% block content %}
+{% set acc = analytics.prediction_accuracy if analytics is defined and analytics and analytics.prediction_accuracy is defined else {} %}
+{% set err_status = analytics.error_metrics_status if analytics is defined and analytics else 'unit_mismatch_or_unverified' %}
+
+<div class="container stack-lg">
+  <section class="hero-banner" aria-labelledby="harv-heading">
+    <div>
+      <div class="hero-eyebrow"><span>Real Outcomes</span></div>
+      <h1 id="harv-heading" class="hero-title">Actual Harvest Tracking</h1>
+      <p class="hero-desc">Record real post-harvest outcomes (including zero-yield crop failures) linked to your farms and predictions.</p>
+    </div>
+  </section>
+
+  <!-- Honest Unit-Verification Guardrail Banner -->
+  <div class="research-notice" role="note">
+    <svg class="icon icon-md" viewBox="0 0 24 24" aria-hidden="true" style="margin-top:2px;">
+      <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/>
+      <path d="M12 9v4"/><path d="M12 17h.01"/>
+    </svg>
+    <div>
+      <strong>Unit-verification guardrail active ({{ err_status }}):</strong>
+      Because the ML dataset's original yield unit is unverified, automated predicted-vs-actual error metrics are intentionally withheld unless units match and are independently verified. Your actual harvest records remain accurately stored in the unit you specify.
+    </div>
+  </div>
+
+  <!-- Log Actual Harvest Form -->
+  <section class="card" aria-labelledby="log-harv-title">
+    <div class="card-header">
+      <h2 id="log-harv-title" class="card-title">Log Actual Harvest</h2>
+    </div>
+    <form id="harvestForm" class="form-grid">
+      <div class="form-field">
+        <label for="harv_crop" class="form-label">Crop</label>
+        <select id="harv_crop" class="form-select" required>
+          {% for cid, meta in crops.items() %}
+            <option value="{{ cid }}">{{ meta.en }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-field">
+        <label for="harv_farm" class="form-label">Farm (Optional)</label>
+        <select id="harv_farm" class="form-select">
+          <option value="">No specific farm</option>
+          {% for f in farms %}
+            <option value="{{ f.id }}">{{ f.farm_name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-field">
+        <label for="harv_pred" class="form-label">Linked Prediction (Optional)</label>
+        <select id="harv_pred" class="form-select">
+          <option value="">None</option>
+          {% for p in predictions %}
+            <option value="{{ p.id }}">{{ p.crop_type | capitalize }} · {{ (p.created_at or '')[:10] }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-field">
+        <label for="harv_yield" class="form-label">Actual Yield (&gt;= 0)</label>
+        <input id="harv_yield" type="number" step="0.01" min="0" required placeholder="e.g., 4200 (0 valid for crop loss)" class="form-input">
+      </div>
+      <div class="form-field">
+        <label for="harv_unit" class="form-label">Measurement Unit</label>
+        <select id="harv_unit" class="form-select" required>
+          <option value="kg/acre">kg/acre</option>
+          <option value="quintal/acre">quintal/acre</option>
+          <option value="kg/hectare">kg/hectare</option>
+          <option value="tonnes">tonnes</option>
+        </select>
+      </div>
+      <div class="form-field">
+        <label for="harv_area" class="form-label">Harvested Area (acres)</label>
+        <input id="harv_area" type="number" step="0.1" min="0.1" required value="1.0" class="form-input">
+      </div>
+      <div class="form-field">
+        <label for="harv_date" class="form-label">Harvest Date</label>
+        <input id="harv_date" type="date" required class="form-input">
+      </div>
+      <div class="form-field">
+        <label for="harv_notes" class="form-label">Notes (Optional)</label>
+        <input id="harv_notes" type="text" maxlength="400" placeholder="Weather, pest events, seed variety..." class="form-input">
+      </div>
+      <div class="form-field full" style="display:flex; flex-direction:row; justify-content:flex-end;">
+        <button type="submit" class="btn btn-primary">Save Harvest Record</button>
+      </div>
+    </form>
+  </section>
+
+  <!-- Logged Harvests Table -->
+  <section class="card">
+    <div class="card-header">
+      <h2 class="card-title">Recorded Harvests ({{ harvests | length }})</h2>
+    </div>
+    {% if harvests %}
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr><th>Crop</th><th class="num">Actual Yield</th><th>Unit</th><th class="num">Area</th><th>Date</th><th>Status</th></tr>
+        </thead>
+        <tbody>
+          {% for h in harvests %}
+          <tr>
+            <td style="text-transform:capitalize;"><strong>{{ h.crop_type }}</strong></td>
+            <td class="num">{{ h.actual_yield | fmt_num(2) }}</td>
+            <td><code>{{ h.measurement_unit }}</code></td>
+            <td class="num">{{ h.harvested_area | fmt_num(1) }}</td>
+            <td style="font-size:0.8rem; color:var(--color-text-muted);">{{ h.harvest_date }}</td>
+            <td><span class="badge badge-slate">{{ h.verification_status | default('user_reported') }}</span></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+      <h3>No actual harvests logged yet</h3>
+      <p>Use the form above after harvest to build your personal ground-truth dataset.</p>
+    </div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    'use strict';
+    var dateEl = document.getElementById('harv_date');
+    if (dateEl && !dateEl.value) {
+      dateEl.value = new Date().toISOString().slice(0, 10);
+    }
+
+    document.getElementById('harvestForm').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var payload = {
+        crop_type: document.getElementById('harv_crop').value,
+        farm_id: document.getElementById('harv_farm').value || null,
+        prediction_id: document.getElementById('harv_pred').value || null,
+        actual_yield: Number(document.getElementById('harv_yield').value),
+        measurement_unit: document.getElementById('harv_unit').value,
+        harvested_area: Number(document.getElementById('harv_area').value),
+        harvest_date: document.getElementById('harv_date').value,
+        notes: document.getElementById('harv_notes').value.trim() || null
+      };
+      window.CropAssist.apiV1Fetch('/api/v1/harvests', { method: 'POST', body: payload })
+        .then(function (res) {
+          if (res.ok) {
+            window.CropAssist.showToast('Actual harvest logged.', 'success');
+            window.setTimeout(function () { window.location.reload(); }, 500);
+          } else {
+            window.CropAssist.showToast((res.data && res.data.error) || 'Could not log harvest.', 'error');
+          }
+        });
+    });
+  })();
+</script>
+{% endblock %}

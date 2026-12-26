@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Analysis Report — KisanAI{% endblock %}
+{% block title %}Analysis Report — Crop Solution Assistance{% endblock %}
 
 {% block head_extra %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js" defer></script>
@@ -80,6 +80,30 @@
       <a href="{{ url_for('home') }}" class="btn btn-primary btn-sm" data-i18n="res_new_analysis">New Analysis</a>
     </div>
   </section>
+
+  <!-- Account Save Status Banner (only shown when signed in or DB warning present) -->
+  {% if db_warning %}
+  <div class="alert alert-warning" role="alert">
+    <svg class="icon icon-md" viewBox="0 0 24 24" aria-hidden="true" style="margin-top:2px;">
+      <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/>
+      <path d="M12 9v4"/><path d="M12 17h.01"/>
+    </svg>
+    <div>
+      <div class="alert-title">Not Saved to Account</div>
+      <div>{{ db_warning }}</div>
+    </div>
+  </div>
+  {% elif current_user and saved_to_account %}
+  <div class="alert alert-success" role="status">
+    <svg class="icon icon-md" viewBox="0 0 24 24" aria-hidden="true" style="margin-top:2px;">
+      <polyline points="20 6 9 17 4 12"/>
+    </svg>
+    <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; width:100%;">
+      <span><strong>Saved to your account:</strong> Prediction, screening, and optional financial estimate recorded.</span>
+      <a href="{{ url_for('dashboard.history_page') }}" class="btn btn-secondary btn-sm no-print">View History</a>
+    </div>
+  </div>
+  {% endif %}
 
   <!-- Field Summary & Input Sources -->
   <section class="card card-tight" aria-labelledby="summary-heading">
@@ -243,7 +267,7 @@
         <div>
           <div class="alert-title" data-i18n="res_unsupported_title">Unsupported Category — No ML Substitution</div>
           <p style="margin:4px 0 0;">
-            {{ yd.unsupported_reason | default('The selected crop or soil type is not in the 6 trained CSV categories. Rather than silently encoding it to an unrelated category, KisanAI withholds ML yield prediction.') }}
+            {{ yd.unsupported_reason | default('The selected crop or soil type is not in the 6 trained CSV categories. Rather than silently encoding it to an unrelated category, Crop Solution Assistance withholds ML yield prediction.') }}
           </p>
           <p style="margin:6px 0 0; font-size:0.84rem;">
             Supported crops: <strong>{{ (ml_crop_ids | default([])) | join(', ') }}</strong> ·

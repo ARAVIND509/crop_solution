@@ -2,9 +2,9 @@
 # existing live production Render service (`crop_solution`, commit `e293696`).
 services:
   - type: web
-    name: kisanai-v4-staging
+    name: crop-solution-assistance-staging
     env: python
-    branch: release/kisanai-v4
+    branch: feature/v4.1-postgresql-integration
     buildCommand: pip install -r requirements.txt && python train.py --verify
     startCommand: gunicorn --bind 0.0.0.0:$PORT --workers 2 --threads 4 --preload --timeout 60 app:app
     healthCheckPath: /health/ready
@@ -13,5 +13,15 @@ services:
         value: "3.13.5"
       - key: RATE_LIMIT_PER_MINUTE
         value: "60"
+      - key: AUTH_RATE_LIMIT_PER_MINUTE
+        value: "10"
+      - key: SESSION_COOKIE_SECURE
+        value: "true"
+      - key: DATABASE_URL
+        sync: false
+      - key: DIRECT_DATABASE_URL
+        sync: false
+      - key: SECRET_KEY
+        sync: false
       - key: ANTHROPIC_API_KEY
         sync: false

@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}KisanAI — Honest Crop Yield Estimate &amp; Leaf Screening{% endblock %}
+{% block title %}Crop Solution Assistance — Honest Crop Yield Estimate &amp; Leaf Screening{% endblock %}
 
 {% block content %}
 <div class="container">
@@ -163,6 +163,17 @@
         {% endif %}
 
         <div class="form-grid">
+          {% if current_user and user_farms %}
+          <div class="form-field full">
+            <label for="farm_id" class="form-label">Save to Farm (Optional)</label>
+            <select id="farm_id" name="farm_id" class="form-select">
+              <option value="">No specific farm</option>
+              {% for f in user_farms %}
+                <option value="{{ f.id }}">{{ f.farm_name }} — {{ f.district | capitalize }} ({{ f.area_acres }} acres, {{ f.soil_type | capitalize }})</option>
+              {% endfor %}
+            </select>
+          </div>
+          {% endif %}
           <div class="form-field">
             <label for="crop_type" class="form-label">
               <span data-i18n="lbl_crop">Crop</span>

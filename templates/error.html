@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 
-{% block title %}Error {{ code | default(error_code | default(500)) }} — KisanAI{% endblock %}
+{% block title %}Error {{ code | default(error_code | default(500)) }} — Crop Solution Assistance{% endblock %}
 
 {% block content %}
 {% set http_code = code | default(error_code | default(500)) %}

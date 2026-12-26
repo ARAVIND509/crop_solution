@@ -1,0 +1,245 @@
+{% extends "base.html" %}
+
+{% block title %}Analysis History — Crop Solution Assistance{% endblock %}
+
+{% block content %}
+{% set items = predictions | default([]) %}
+{% set pg = pagination | default({'page': 1, 'total_pages': 1, 'total': 0}) %}
+{% set flt = filters | default({}) %}
+
+<div class="container stack-lg">
+  <section class="hero-banner" aria-labelledby="hist-heading">
+    <div>
+      <div class="hero-eyebrow"><span>Saved Records</span></div>
+      <h1 id="hist-heading" class="hero-title">Analysis History</h1>
+      <p class="hero-desc">Search, filter, paginate, export, or submit feedback on your saved yield estimates and screenings.</p>
+    </div>
+    <div class="action-bar no-print">
+      <a href="/api/v1/export?format=csv" class="btn btn-secondary btn-sm">Export CSV</a>
+      <button type="button" id="printHistBtn" class="btn btn-secondary btn-sm">Print</button>
+      <a href="{{ url_for('home') }}" class="btn btn-primary btn-sm">New Analysis</a>
+    </div>
+  </section>
+
+  <!-- Filter Bar -->
+  <section class="card card-tight">
+    <form method="GET" action="{{ url_for('dashboard.history_page') }}" class="filter-bar" style="margin:0;">
+      <div class="form-field">
+        <label for="filter_q" class="form-label">Search</label>
+        <input id="filter_q" name="q" type="search" value="{{ flt.q | default('') }}" placeholder="Crop, soil, mode..." class="form-input">
+      </div>
+      <div class="form-field">
+        <label for="filter_crop" class="form-label">Crop</label>
+        <select id="filter_crop" name="crop_type" class="form-select">
+          <option value="">All Crops</option>
+          {% for cid, meta in crops.items() %}
+            <option value="{{ cid }}" {% if flt.crop_type == cid %}selected{% endif %}>{{ meta.en }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-field">
+        <label for="filter_from" class="form-label">From Date</label>
+        <input id="filter_from" name="date_from" type="date" value="{{ flt.date_from | default('') }}" class="form-input">
+      </div>
+      <div class="form-field">
+        <label for="filter_to" class="form-label">To Date</label>
+        <input id="filter_to" name="date_to" type="date" value="{{ flt.date_to | default('') }}" class="form-input">
+      </div>
+      <div class="action-bar">
+        <button type="submit" class="btn btn-primary btn-sm">Filter</button>
+        <a href="{{ url_for('dashboard.history_page') }}" class="btn btn-ghost btn-sm">Reset</a>
+      </div>
+    </form>
+  </section>
+
+  <!-- History Table -->
+  <section class="card">
+    <div class="card-header">
+      <h2 class="card-title">Records ({{ pg.total | default(items | length) }})</h2>
+      <span class="badge badge-slate">Page {{ pg.page | default(1) }} of {{ pg.total_pages | default(1) }}</span>
+    </div>
+
+    {% if items %}
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Crop / Soil</th>
+            <th>Mode</th>
+            <th class="num">Rainfall</th>
+            <th class="num">Estimate</th>
+            <th>Date</th>
+            <th class="no-print">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for p in items %}
+          <tr>
+            <td>
+              <strong style="text-transform:capitalize;">{{ p.crop_type }}</strong>
+              <span class="form-hint" style="display:block; text-transform:capitalize;">{{ p.soil_type }}</span>
+            </td>
+            <td><span class="badge {% if p.prediction_mode == 'ml_model' %}badge-green{% else %}badge-amber{% endif %}">{{ p.prediction_mode }}</span></td>
+            <td class="num">{{ p.rainfall | fmt_num(1) }}</td>
+            <td class="num">
+              {% if p.predicted_yield is not none %}
+                {{ p.predicted_yield | fmt_num(1) }}
+                <span class="form-hint" style="display:block; font-size:0.7rem;">{% if p.units_verified %}kg{% else %}unverified{% endif %}</span>
+              {% else %}
+                —
+              {% endif %}
+            </td>
+            <td style="font-size:0.8rem; color:var(--color-text-muted);">{{ (p.created_at or '')[:10] }}</td>
+            <td class="no-print">
+              <div class="action-bar" style="gap:6px;">
+                <button type="button" class="btn btn-secondary btn-sm" data-feedback-id="{{ p.id }}" data-feedback-crop="{{ p.crop_type }}">Feedback</button>
+                <button type="button" class="btn btn-danger-outline btn-sm" data-delete-pred="{{ p.id }}">Delete</button>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Pagination -->
+    {% if (pg.total_pages | default(1)) > 1 %}
+    <div class="pagination-bar no-print">
+      <span>Showing {{ items | length }} of {{ pg.total }} records</span>
+      <div class="action-bar">
+        {% if pg.page > 1 %}
+          <a href="{{ url_for('dashboard.history_page', page=pg.page-1, q=flt.q, crop_type=flt.crop_type, date_from=flt.date_from, date_to=flt.date_to) }}" class="btn btn-secondary btn-sm">Previous</a>
+        {% endif %}
+        {% if pg.page < pg.total_pages %}
+          <a href="{{ url_for('dashboard.history_page', page=pg.page+1, q=flt.q, crop_type=flt.crop_type, date_from=flt.date_from, date_to=flt.date_to) }}" class="btn btn-secondary btn-sm">Next</a>
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
+    {% else %}
+      <div class="empty-state">
+        <h3>No matching history records</h3>
+        <p>Try clearing your filters or run a new field analysis.</p>
+        <a href="{{ url_for('home') }}" class="btn btn-primary btn-sm">Analyze Field</a>
+      </div>
+    {% endif %}
+  </section>
+</div>
+
+<!-- Feedback Modal -->
+<div id="feedbackModal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="fbModalTitle">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h2 id="fbModalTitle" class="modal-title">Submit Feedback</h2>
+      <button type="button" id="closeFbModal" class="btn btn-ghost btn-sm" aria-label="Close">×</button>
+    </div>
+    <form id="feedbackForm" class="stack-md">
+      <input type="hidden" id="fbPredictionId" value="">
+      <div class="form-field">
+        <label for="fbRating" class="form-label">Usefulness Rating (1–5)</label>
+        <select id="fbRating" class="form-select" required>
+          <option value="5">5 — Very helpful</option>
+          <option value="4">4 — Helpful</option>
+          <option value="3">3 — Neutral</option>
+          <option value="2">2 — Needs improvement</option>
+          <option value="1">1 — Not helpful</option>
+        </select>
+      </div>
+      <div class="form-field">
+        <label for="fbText" class="form-label">Notes / Observations</label>
+        <textarea id="fbText" rows="3" class="form-input" placeholder="Share any field observations or discrepancies..."></textarea>
+      </div>
+      <div class="form-field">
+        <label for="fbConsent" style="display:flex; align-items:center; gap:8px; font-size:0.85rem; cursor:pointer;">
+          <input id="fbConsent" type="checkbox">
+          <span>Opt in to allow this feedback for future model evaluation (default off).</span>
+        </label>
+      </div>
+      <div class="modal-foot">
+        <button type="button" id="cancelFbBtn" class="btn btn-secondary btn-sm">Cancel</button>
+        <button type="submit" class="btn btn-primary btn-sm">Submit Feedback</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Delete Confirmation Modal -->
+<div id="delPredModal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="delPredTitle">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h2 id="delPredTitle" class="modal-title">Delete Prediction Record</h2>
+      <button type="button" id="closeDelPred" class="btn btn-ghost btn-sm" aria-label="Close">×</button>
+    </div>
+    <p style="margin:0; color:var(--color-text-secondary);">Permanently delete this analysis record from your account?</p>
+    <div class="modal-foot">
+      <button type="button" id="cancelDelPred" class="btn btn-secondary btn-sm">Cancel</button>
+      <button type="button" id="confirmDelPred" class="btn btn-danger-outline btn-sm">Confirm Delete</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    'use strict';
+    var printBtn = document.getElementById('printHistBtn');
+    if (printBtn) printBtn.addEventListener('click', function () { window.print(); });
+
+    // Feedback modal
+    var fbModal = document.getElementById('feedbackModal');
+    var fbId = document.getElementById('fbPredictionId');
+    document.querySelectorAll('[data-feedback-id]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        fbId.value = btn.getAttribute('data-feedback-id');
+        document.getElementById('fbModalTitle').textContent = 'Feedback — ' + btn.getAttribute('data-feedback-crop');
+        fbModal.hidden = false;
+      });
+    });
+    function closeFb() { fbModal.hidden = true; }
+    document.getElementById('closeFbModal').addEventListener('click', closeFb);
+    document.getElementById('cancelFbBtn').addEventListener('click', closeFb);
+    document.getElementById('feedbackForm').addEventListener('submit', function (e) {
+      e.preventDefault();
+      window.CropAssist.apiV1Fetch('/api/v1/feedback', {
+        method: 'POST',
+        body: {
+          prediction_id: fbId.value || null,
+          rating: Number(document.getElementById('fbRating').value),
+          feedback_text: document.getElementById('fbText').value.trim(),
+          consent_for_research: document.getElementById('fbConsent').checked
+        }
+      }).then(function (res) {
+        closeFb();
+        window.CropAssist.showToast(res.ok ? 'Feedback submitted. Thank you!' : ((res.data && res.data.error) || 'Failed to submit feedback.'), res.ok ? 'success' : 'error');
+      });
+    });
+
+    // Delete modal
+    var delModal = document.getElementById('delPredModal');
+    var delTarget = null;
+    document.querySelectorAll('[data-delete-pred]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        delTarget = btn.getAttribute('data-delete-pred');
+        delModal.hidden = false;
+      });
+    });
+    function closeDel() { delModal.hidden = true; delTarget = null; }
+    document.getElementById('closeDelPred').addEventListener('click', closeDel);
+    document.getElementById('cancelDelPred').addEventListener('click', closeDel);
+    document.getElementById('confirmDelPred').addEventListener('click', function () {
+      if (!delTarget) return;
+      window.CropAssist.apiV1Fetch('/api/v1/predictions/' + encodeURIComponent(delTarget), { method: 'DELETE' })
+        .then(function (res) {
+          closeDel();
+          if (res.ok) {
+            window.CropAssist.showToast('Record deleted.', 'success');
+            window.setTimeout(function () { window.location.reload(); }, 500);
+          } else {
+            window.CropAssist.showToast((res.data && res.data.error) || 'Delete failed.', 'error');
+          }
+        });
+    });
+  })();
+</script>
+{% endblock %}
