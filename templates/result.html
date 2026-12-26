@@ -1,635 +1,960 @@
-<!DOCTYPE html>
-<html lang="te">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>విశ్లేషణ ఫలితాలు – Crop AI Results</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Telugu:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <style>
-    :root {
-      --primary: #0f5132;
-      --primary-light: #198754;
-      --primary-dark: #0a3622;
-      --accent-orange: #d97706;
-      --accent-red: #dc2626;
-      --accent-blue: #2563eb;
-      --bg-gradient: linear-gradient(135deg, #f4fbf7 0%, #e8f5e9 50%, #edf7ed 100%);
-      --card-bg: rgba(255, 255, 255, 0.95);
-      --card-border: rgba(25, 135, 84, 0.15);
-      --text-main: #14281d;
-      --text-muted: #527361;
-      --radius-lg: 20px;
-      --radius-md: 14px;
-      --shadow-md: 0 10px 30px rgba(15, 81, 50, 0.1);
-      --shadow-lg: 0 18px 45px rgba(15, 81, 50, 0.15);
-    }
+{% extends "base.html" %}
 
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      font-family: 'Plus Jakarta Sans', 'Noto Sans Telugu', sans-serif;
-      background: var(--bg-gradient);
-      color: var(--text-main);
-      min-height: 100vh;
-      line-height: 1.5;
-    }
+{% block title %}Analysis Report — KisanAI{% endblock %}
 
-    header {
-      background: rgba(15, 81, 50, 0.95);
-      backdrop-filter: blur(12px);
-      color: #fff;
-      padding: 14px 24px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      position: sticky;
-      top: 0;
-      z-index: 100;
-      box-shadow: 0 4px 20px rgba(10, 54, 34, 0.3);
-    }
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
-    .brand-icon {
-      font-size: 26px;
-      background: rgba(255, 255, 255, 0.15);
-      width: 42px;
-      height: 42px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      border-radius: 10px;
-    }
-    .brand-title {
-      font-size: 19px;
-      font-weight: 800;
-    }
-    .header-btn {
-      background: rgba(255, 255, 255, 0.2);
-      border: 1px solid rgba(255, 255, 255, 0.3);
-      color: #fff;
-      padding: 6px 14px;
-      border-radius: 50px;
-      font-size: 13px;
-      font-weight: 600;
-      text-decoration: none;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      transition: background 0.2s;
-    }
-    .header-btn:hover { background: rgba(255, 255, 255, 0.35); }
+{% block head_extra %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js" defer></script>
+{% endblock %}
 
-    .main-wrap {
-      max-width: 900px;
-      margin: 28px auto 60px;
-      padding: 0 16px;
-    }
+{% block content %}
+{% set yd = yield_detail | default({}) %}
+{% set ec = economics | default({}) %}
+{% set dz = disease | default({}) %}
+{% set src = input_sources | default({}) %}
+{% set is_ml = (mode == 'ml_model' and ml_prediction_available and yield_per_acre is not none) %}
+{% set verified = units_verified | default(yd.units_verified | default(false)) %}
+{% set unit_lbl = yield_unit_label | default(yd.yield_unit_label | default('yield units (unverified)')) %}
+{% set short_unit = ('kg' if verified else 'units') %}
+{% set has_interval = (is_ml and yd.range_low is not none and yd.range_high is not none) or (is_ml and yd.range_low_kg is not none and yd.range_high_kg is not none) %}
+{% set int_lo = yd.range_low if yd.range_low is defined and yd.range_low is not none else yd.range_low_kg %}
+{% set int_hi = yd.range_high if yd.range_high is defined and yd.range_high is not none else yd.range_high_kg %}
+{% set feat_imp = (yd.model_explanation.feature_importances if yd.model_explanation is defined and yd.model_explanation and yd.model_explanation.feature_importances is defined else {}) %}
+{% set train_mean = yd.training_mean_value if yd.training_mean_value is defined and yd.training_mean_value is not none else yd.training_mean_kg | default(none) %}
+{% set disp_model = model_name | default(yd.model_name | default('Ridge Regression')) %}
 
-    /* Diagnosis Banner */
-    .status-banner {
-      background: linear-gradient(135deg, var(--primary) 0%, var(--primary-light) 100%);
-      color: #fff;
-      border-radius: var(--radius-lg);
-      padding: 28px 24px;
-      box-shadow: var(--shadow-lg);
-      position: relative;
-      overflow: hidden;
-      margin-bottom: 24px;
-    }
-    .status-banner.infected {
-      background: linear-gradient(135deg, #b91c1c 0%, #dc2626 50%, #ea580c 100%);
-    }
-    .status-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      background: rgba(255, 255, 255, 0.2);
-      border: 1px solid rgba(255, 255, 255, 0.35);
-      padding: 4px 14px;
-      border-radius: 50px;
-      font-size: 12px;
-      font-weight: 700;
-      margin-bottom: 12px;
-    }
-    .status-title {
-      font-size: clamp(22px, 4vw, 32px);
-      font-weight: 800;
-      margin-bottom: 6px;
-      line-height: 1.25;
-    }
-    .status-sub {
-      font-size: 14px;
-      opacity: 0.9;
-    }
-    .conf-meter {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      margin-top: 14px;
-      font-size: 13px;
-      font-weight: 600;
-    }
-    .conf-bar {
-      flex: 1;
-      max-width: 250px;
-      height: 8px;
-      background: rgba(255, 255, 255, 0.25);
-      border-radius: 10px;
-      overflow: hidden;
-    }
-    .conf-fill {
-      height: 100%;
-      background: #facc15;
-      border-radius: 10px;
-    }
-
-    /* Floating Voice Control Strip */
-    .voice-strip {
-      background: #ffffff;
-      border: 1.5px solid #c8e6c9;
-      border-radius: var(--radius-md);
-      padding: 16px 20px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 14px;
-      box-shadow: var(--shadow-md);
-      margin-bottom: 24px;
-    }
-    .voice-info {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-    .voice-ico {
-      font-size: 28px;
-      background: #e8f5e9;
-      width: 44px;
-      height: 44px;
-      border-radius: 50%;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-    .btn-voice {
-      background: var(--primary);
-      color: #fff;
-      border: none;
-      padding: 9px 18px;
-      border-radius: 50px;
-      font-size: 13px;
-      font-weight: 700;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      transition: background 0.2s;
-    }
-    .btn-voice:hover { background: var(--primary-light); }
-    .btn-voice.secondary {
-      background: #f1f5f9;
-      color: #334155;
-      border: 1px solid #cbd5e1;
-    }
-    .btn-voice.secondary:hover { background: #e2e8f0; }
-
-    /* Yield & Economics Grid */
-    .metric-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr 1fr;
-      gap: 16px;
-      margin-bottom: 24px;
-    }
-    @media (max-width: 680px) {
-      .metric-grid { grid-template-columns: 1fr; }
-    }
-    .metric-card {
-      background: #fff;
-      border-radius: var(--radius-md);
-      border: 1px solid var(--card-border);
-      padding: 20px;
-      text-align: center;
-      box-shadow: var(--shadow-md);
-      position: relative;
-    }
-    .mc-icon {
-      font-size: 32px;
-      margin-bottom: 8px;
-    }
-    .mc-title {
-      font-size: 12px;
-      font-weight: 700;
-      color: var(--text-muted);
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-    }
-    .mc-val {
-      font-size: 28px;
-      font-weight: 800;
-      color: var(--primary);
-      margin: 4px 0;
-      line-height: 1.1;
-    }
-    .mc-val.gold { color: #b45309; }
-    .mc-unit {
-      font-size: 13px;
-      color: var(--text-muted);
-    }
-
-    /* Cards Layout */
-    .card {
-      background: var(--card-bg);
-      border-radius: var(--radius-lg);
-      border: 1px solid var(--card-border);
-      box-shadow: var(--shadow-md);
-      margin-bottom: 24px;
-      overflow: hidden;
-    }
-    .card-head {
-      padding: 16px 22px;
-      background: linear-gradient(90deg, #f0fdf4 0%, #ffffff 100%);
-      border-bottom: 1px solid rgba(25, 135, 84, 0.12);
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-    .card-head.alert {
-      background: linear-gradient(90deg, #fef2f2 0%, #ffffff 100%);
-      border-bottom: 1px solid #fee2e2;
-    }
-    .card-head h3 {
-      font-size: 16px;
-      font-weight: 800;
-      color: var(--primary);
-    }
-    .card-head.alert h3 {
-      color: var(--accent-red);
-    }
-    .card-body {
-      padding: 22px;
-    }
-
-    /* Treatment Pill Blocks */
-    .treatment-item {
-      display: flex;
-      align-items: flex-start;
-      gap: 14px;
-      padding: 14px;
-      background: #fdfdfd;
-      border: 1px solid #e2e8f0;
-      border-radius: 12px;
-      margin-bottom: 12px;
-    }
-    .treatment-item.chem {
-      border-left: 4px solid var(--accent-red);
-      background: #fffafa;
-    }
-    .treatment-item.org {
-      border-left: 4px solid var(--primary-light);
-      background: #f7fee7;
-    }
-    .treatment-item.fert {
-      border-left: 4px solid #0284c7;
-      background: #f0f9ff;
-    }
-    .treatment-item.tips {
-      border-left: 4px solid #f59e0b;
-      background: #fffbeb;
-    }
-    .ti-icon {
-      font-size: 24px;
-      flex-shrink: 0;
-    }
-    .ti-label {
-      font-size: 12px;
-      font-weight: 800;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-      margin-bottom: 3px;
-    }
-    .treatment-item.chem .ti-label { color: var(--accent-red); }
-    .treatment-item.org .ti-label { color: var(--primary-light); }
-    .treatment-item.fert .ti-label { color: #0284c7; }
-    .treatment-item.tips .ti-label { color: #b45309; }
-    .ti-desc {
-      font-size: 14px;
-      color: var(--text-main);
-      font-weight: 600;
-    }
-
-    /* Leaf image preview in result */
-    .image-inspect {
-      display: flex;
-      align-items: center;
-      gap: 16px;
-      padding: 14px;
-      background: #f8fafc;
-      border-radius: 12px;
-      border: 1px solid #e2e8f0;
-      margin-top: 14px;
-    }
-    .image-inspect img {
-      width: 80px;
-      height: 80px;
-      object-fit: cover;
-      border-radius: 8px;
-    }
-
-    /* Action Bar */
-    .action-bar {
-      display: flex;
-      justify-content: center;
-      gap: 14px;
-      flex-wrap: wrap;
-      margin-top: 32px;
-    }
-    .btn-action {
-      padding: 12px 24px;
-      border-radius: 50px;
-      font-size: 14px;
-      font-weight: 700;
-      cursor: pointer;
-      text-decoration: none;
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      transition: all 0.2s;
-    }
-    .btn-action.primary {
-      background: var(--primary);
-      color: #fff;
-      border: none;
-      box-shadow: 0 4px 14px rgba(15, 81, 50, 0.3);
-    }
-    .btn-action.primary:hover {
-      background: var(--primary-light);
-    }
-    .btn-action.whatsapp {
-      background: #25d366;
-      color: #fff;
-      border: none;
-      box-shadow: 0 4px 14px rgba(37, 211, 102, 0.3);
-    }
-    .btn-action.whatsapp:hover {
-      background: #1ebc59;
-    }
-    .btn-action.secondary {
-      background: #fff;
-      color: var(--text-main);
-      border: 1.5px solid #cbd5e1;
-    }
-    .btn-action.secondary:hover {
-      background: #f8fafc;
-    }
-
-    footer {
-      text-align: center;
-      padding: 24px;
-      font-size: 12px;
-      color: var(--text-muted);
-      border-top: 1px solid rgba(25, 135, 84, 0.1);
-      margin-top: 40px;
-    }
-
-    @media print {
-      header, .action-bar, .voice-strip { display: none !important; }
-      body { background: #fff; }
-      .card { box-shadow: none; border: 1px solid #ddd; }
-    }
-  </style>
-</head>
-<body>
-
-  <!-- Header -->
-  <header>
-    <div class="brand">
-      <div class="brand-icon">{{ crop_info.icon }}</div>
-      <div>
-        <div class="brand-title">{{ crop_info.te }} – నివేదిక (Analysis Report)</div>
+<div class="container stack-lg">
+  <!-- Report Header Banner -->
+  <section class="hero-banner" aria-labelledby="res-heading">
+    <div>
+      <div class="hero-eyebrow">
+        <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/>
+        </svg>
+        <span data-i18n="res_eyebrow">Field Analysis Report</span>
       </div>
-    </div>
-    <a href="/" class="header-btn">🌾 కొత్త విశ్లేషణ (New Diagnosis)</a>
-  </header>
-
-  <main class="main-wrap">
-
-    <!-- Status Banner -->
-    <div class="status-banner {% if disease.disease != 'Healthy' %}infected{% endif %}">
-      <div class="status-badge">
-        {% if disease.disease == 'Healthy' %}
-          ✅ ఆరోగ్యకరమైన పంట (Healthy Crop)
-        {% else %}
-          ⚠️ వ్యాధి గుర్తించబడింది (Infection Detected)
+      <h1 id="res-heading" class="hero-title">
+        {{ crop_info.en | default(crop_type | capitalize) }} · {{ soil_info.en | default(soil_type | capitalize) }}
+      </h1>
+      <p class="hero-desc">
+        Area factor: {{ acre | fmt_num(1) }} · {{ district_name | default(district | capitalize) }}
+      </p>
+      <div class="hero-pills">
+        <span class="hero-pill">
+          {% if is_ml %}
+            Model: {{ disp_model }}
+          {% elif mode == 'unsupported_category' %}
+            Unsupported Category — No ML Substitution
+          {% else %}
+            ML Model Unavailable
+          {% endif %}
+        </span>
+        <span class="hero-pill">
+          Screening:
+          {% if dz.source_type == 'ai_assisted_screening' %}
+            AI-Assisted Screening
+          {% elif dz.source_type == 'symptom_rule_match' %}
+            Rule-Based Possible Condition
+          {% elif dz.source_type == 'vision_unavailable' %}
+            Vision API Unavailable
+          {% else %}
+            No Assessment Performed
+          {% endif %}
+        </span>
+        {% if not verified %}
+        <span class="hero-pill" style="background:rgba(217,119,6,0.28); border-color:rgba(252,211,77,0.65); color:#fef3c7;">
+          Experimental Research Estimate · Units Unverified
+        </span>
         {% endif %}
       </div>
-      <h1 class="status-title">{{ disease.disease_telugu }}</h1>
-      <p class="status-sub">వ్యాధి పేరు: <strong>{{ disease.disease }}</strong> &bull; తీవ్రత: <strong>{{ disease.severity }}</strong></p>
-      
-      <div class="conf-meter">
-        <span>AI నిర్ధారణ కచ్చితత్వం: <strong>{{ disease.confidence }}%</strong></span>
-        <div class="conf-bar">
-          <div class="conf-fill" style="width: {{ disease.confidence }}%;"></div>
+    </div>
+
+    <div class="action-bar no-print">
+      <button type="button" id="saveHistoryBtn" class="btn btn-secondary btn-sm">
+        <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/></svg>
+        <span data-i18n="res_save_history">Save to History</span>
+      </button>
+      <button type="button" id="printReportBtn" class="btn btn-secondary btn-sm">
+        <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+        <span data-i18n="res_print">Print / PDF</span>
+      </button>
+      <a href="{{ url_for('home') }}" class="btn btn-primary btn-sm" data-i18n="res_new_analysis">New Analysis</a>
+    </div>
+  </section>
+
+  <!-- Field Summary & Input Sources -->
+  <section class="card card-tight" aria-labelledby="summary-heading">
+    <div class="card-header" style="margin-bottom:12px;">
+      <h2 id="summary-heading" class="card-title" style="font-size:1rem;" data-i18n="res_field_summary">Field Summary &amp; Input Sources</h2>
+      <span class="badge {% if is_ml %}badge-green{% else %}badge-amber{% endif %}">
+        {% if is_ml %}Pre-Trained Artifact ({{ model_id | default(yd.model_id | default('ridge')) }} v{{ model_version | default(yd.model_version | default('4.0.0')) }}){% else %}Unsupported Category — No ML Substitution{% endif %}
+      </span>
+    </div>
+    <div class="meta-list">
+      <div class="meta-item">
+        <div class="meta-item-label">Crop</div>
+        <div class="meta-item-value">
+          <span>{{ crop_info.en | default(crop_type) }}</span>
+          <span class="source-pill {% if crop_type in (ml_crop_ids | default([])) %}user{% else %}default{% endif %}">
+            {% if crop_type in (ml_crop_ids | default([])) %}ML Trained{% else %}Screening Only{% endif %}
+          </span>
+        </div>
+      </div>
+      <div class="meta-item">
+        <div class="meta-item-label">Soil Type</div>
+        <div class="meta-item-value">
+          <span>{{ soil_info.en | default(soil_type) }}</span>
+          <span class="source-pill {% if soil_type in (ml_soil_ids | default([])) %}user{% else %}default{% endif %}">
+            {% if soil_type in (ml_soil_ids | default([])) %}ML Trained{% else %}Screening Only{% endif %}
+          </span>
+        </div>
+      </div>
+      <div class="meta-item">
+        <div class="meta-item-label">Rainfall</div>
+        <div class="meta-item-value">
+          <span>{{ rainfall | fmt_num(1) }} mm</span>
+          {% set rs = src.rainfall | default('user') %}
+          <span class="source-pill {{ rs }}">
+            {% if rs == 'weather_api' %}Weather API{% elif rs == 'default' %}Default{% else %}User Entered{% endif %}
+          </span>
+        </div>
+      </div>
+      <div class="meta-item">
+        <div class="meta-item-label">Temperature</div>
+        <div class="meta-item-value">
+          <span>{{ temperature | fmt_num(1) }} °C</span>
+          {% set ts = src.temperature | default('user') %}
+          <span class="source-pill {{ ts }}">
+            {% if ts == 'weather_api' %}Weather API{% elif ts == 'default' %}Default{% else %}User Entered{% endif %}
+          </span>
+        </div>
+      </div>
+      <div class="meta-item">
+        <div class="meta-item-label">Soil Quality</div>
+        <div class="meta-item-value">
+          <span>{{ soil_quality | fmt_num(1) }} / 10</span>
+          <span class="source-pill {{ src.soil_quality | default('user') }}">User Entered</span>
+        </div>
+      </div>
+      <div class="meta-item">
+        <div class="meta-item-label">Area Scaling</div>
+        <div class="meta-item-value">
+          <span>{{ acre | fmt_num(1) }}×</span>
+          <span class="source-pill {{ src.acre | default('user') }}">User Entered</span>
         </div>
       </div>
     </div>
 
-    <!-- Bilingual Voice Player Strip -->
-    <div class="voice-strip">
-      <div class="voice-info">
-        <div class="voice-ico">🔊</div>
+    {% if yd.domain_warnings %}
+    <div class="alert alert-warning" role="status" style="margin-top:14px;">
+      <svg class="icon icon-md" viewBox="0 0 24 24" aria-hidden="true" style="margin-top:2px;">
+        <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/>
+        <path d="M12 9v4"/><path d="M12 17h.01"/>
+      </svg>
+      <div>
+        <div class="alert-title">Out-of-Training-Range Domain Notice</div>
+        <ul style="margin:4px 0 0; padding-left:18px; font-size:0.86rem;">
+          {% for warn in yd.domain_warnings %}
+            <li>{{ warn }}</li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+    {% endif %}
+  </section>
+
+  <!-- Yield Forecast KPI Section -->
+  <section class="card" aria-labelledby="yield-heading">
+    <div class="card-header">
+      <div class="card-title-group">
+        <span class="card-icon {% if not is_ml %}amber{% endif %}" aria-hidden="true">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="m7 14 4-4 3 3 5-6"/></svg>
+        </span>
         <div>
-          <strong style="font-size:14px;">వాయిస్ సలహా వినండి (Audio Advisory)</strong>
-          <div style="font-size:12px; color:var(--text-muted);">రైతు కోసం తెలుగు & ఇంగ్లీష్ ఆడియో</div>
+          <h2 id="yield-heading" class="card-title" data-i18n="res_yield_title">Experimental Yield Estimate</h2>
+          <p class="card-subtitle">
+            {% if is_ml %}
+              {{ disp_model }} · unit label: <code>{{ unit_lbl }}</code>
+            {% else %}
+              No ML yield was substituted for unsupported categories.
+            {% endif %}
+          </p>
         </div>
       </div>
-      <div style="display:flex; gap:8px; align-items:center;">
-        <button type="button" class="btn-voice" onclick="playTeluguSpeech()">
-          ▶️ తెలుగు వాయిస్ (Telugu)
-        </button>
-        <button type="button" class="btn-voice secondary" onclick="playEnglishSpeech()">
-          ▶️ English Audio
-        </button>
-        <button type="button" class="btn-voice secondary" onclick="stopSpeech()">
-          ⏹️ ఆపు
-        </button>
+
+      {% if is_ml and verified %}
+      <div class="segmented no-print" role="group" aria-label="Yield display units">
+        <button type="button" class="segmented-btn active" data-unit="kg" aria-pressed="true">kg</button>
+        <button type="button" class="segmented-btn" data-unit="quintal" aria-pressed="false">Quintals</button>
+        <button type="button" class="segmented-btn" data-unit="tonne" aria-pressed="false">Tonnes</button>
       </div>
+      {% elif is_ml %}
+      <span class="badge badge-amber">Units unverified — conversion disabled</span>
+      {% endif %}
     </div>
 
-    <!-- Yield & Financial Revenue Cards -->
-    <div class="metric-grid">
-      <div class="metric-card">
-        <div class="mc-icon">⚖️</div>
-        <div class="mc-title">ఎకరానికి దిగుబడి</div>
-        <div class="mc-val">{{ yield_per_acre }}</div>
-        <div class="mc-unit">కిలోలు / ఎకరం (kg/acre)</div>
+    {% if is_ml %}
+      {% if not verified %}
+      <div class="research-notice" role="note" style="margin-bottom:16px;">
+        <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true" style="margin-top:2px;"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+        <div>
+          <strong>Experimental research estimate:</strong>
+          {{ prediction_disclaimer | default(yd.prediction_disclaimer | default('Original dataset yield units (e.g., kg/acre vs kg/hectare) are unverified. Values are shown in raw dataset yield units and must not be treated as guaranteed kg/acre.')) }}
+        </div>
+      </div>
+      {% endif %}
+
+      <div class="grid-4">
+        <div class="kpi-card highlight">
+          <span class="kpi-label" data-i18n="res_yield_per_acre">Predicted Yield (per unit area)</span>
+          <span class="kpi-value positive" id="kpiYieldPerAcre">{{ yield_per_acre | fmt_num(1) }} <small style="font-size:0.6em; font-weight:700;">{{ short_unit }}</small></span>
+          <span class="kpi-meta">{{ disp_model }}</span>
+        </div>
+        <div class="kpi-card highlight">
+          <span class="kpi-label" data-i18n="res_total_yield">Scaled Total Estimate</span>
+          <span class="kpi-value positive" id="kpiTotalYield">{{ total_yield | fmt_num(1) }} <small style="font-size:0.6em; font-weight:700;">{{ short_unit }}</small></span>
+          <span class="kpi-meta">Scaled × {{ acre | fmt_num(1) }} area factor</span>
+        </div>
+        {% if has_interval %}
+        <div class="kpi-card">
+          <span class="kpi-label" data-i18n="res_holdout_interval">Calibration-Split Interval (P10–P90)</span>
+          <span class="kpi-value" style="font-size:1.15rem;" id="kpiInterval">
+            {{ int_lo | fmt_num(0) }} – {{ int_hi | fmt_num(0) }} <small style="font-size:0.7em;">{{ short_unit }}</small>
+          </span>
+          <span class="kpi-meta">Method: {{ yd.prediction_interval_method | default('split_calibration_empirical_p10_p90') }}</span>
+        </div>
+        {% endif %}
+        {% if train_mean is not none %}
+        <div class="kpi-card">
+          <span class="kpi-label" data-i18n="res_training_mean">Training Mean Ref.</span>
+          <span class="kpi-value" style="font-size:1.25rem;" id="kpiTrainMean">{{ train_mean | fmt_num(0) }} <small style="font-size:0.65em;">{{ short_unit }}</small></span>
+          <span class="kpi-meta">Training-split average</span>
+        </div>
+        {% endif %}
       </div>
 
-      <div class="metric-card">
-        <div class="mc-icon">🚜</div>
-        <div class="mc-title">మొత్తం దిగుబడి ({{ acre }} ఎకరాలు)</div>
-        <div class="mc-val">{{ total_yield }}</div>
-        <div class="mc-unit">కిలోలు ({{ economics.total_quintals }} క్వింటాళ్ళు)</div>
+      {% if yd.model_explanation and yd.model_explanation.caveat %}
+        <p class="form-hint" style="margin:12px 0 0;">{{ yd.model_explanation.caveat }}</p>
+      {% endif %}
+    {% else %}
+      <div class="alert alert-warning" role="status">
+        <svg class="icon icon-md" viewBox="0 0 24 24" aria-hidden="true" style="margin-top:2px;">
+          <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+        </svg>
+        <div>
+          <div class="alert-title" data-i18n="res_unsupported_title">Unsupported Category — No ML Substitution</div>
+          <p style="margin:4px 0 0;">
+            {{ yd.unsupported_reason | default('The selected crop or soil type is not in the 6 trained CSV categories. Rather than silently encoding it to an unrelated category, KisanAI withholds ML yield prediction.') }}
+          </p>
+          <p style="margin:6px 0 0; font-size:0.84rem;">
+            Supported crops: <strong>{{ (ml_crop_ids | default([])) | join(', ') }}</strong> ·
+            Supported soils: <strong>{{ (ml_soil_ids | default([])) | join(', ') }}</strong>.
+          </p>
+        </div>
       </div>
+    {% endif %}
+  </section>
 
-      <div class="metric-card">
-        <div class="mc-icon">💰</div>
-        <div class="mc-title">అంచనా మార్కెట్ రాబడి</div>
-        <div class="mc-val gold">{{ economics.formatted_revenue }}</div>
-        <div class="mc-unit">ప్రభుత్వ మద్దతు ధర ఆధారంగా (MSP ₹{{ economics.price_per_kg }}/kg)</div>
+  <!-- Crop Health Screening Card -->
+  <section class="card" aria-labelledby="screening-heading">
+    <div class="card-header">
+      <div class="card-title-group">
+        <span class="card-icon {% if dz.source_type == 'symptom_rule_match' %}amber{% elif dz.source_type == 'ai_assisted_screening' %}blue{% else %}slate{% endif %}" aria-hidden="true">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        </span>
+        <div>
+          <h2 id="screening-heading" class="card-title" data-i18n="res_screening_title">Crop Health Screening</h2>
+          <p class="card-subtitle">Not a laboratory pathology diagnosis. Confidence scores are omitted because no calibrated classifier is bundled.</p>
+        </div>
       </div>
+      {% if dz.source_type == 'ai_assisted_screening' %}
+        <span class="badge badge-blue">AI-Assisted Screening</span>
+      {% elif dz.source_type == 'symptom_rule_match' %}
+        <span class="badge badge-amber">Rule-Based Possible Condition</span>
+      {% elif dz.source_type == 'vision_unavailable' %}
+        <span class="badge badge-slate">Vision API Unavailable</span>
+      {% else %}
+        <span class="badge badge-slate">No Assessment Performed</span>
+      {% endif %}
     </div>
 
-    <!-- Treatment Action Card -->
-    <div class="card">
-      <div class="card-head {% if disease.disease != 'Healthy' %}alert{% endif %}">
-        <span style="font-size:20px;">💊</span>
-        <h3>చికిత్స & నివారణ ప్రణాళిక (Prescription & Fertilizer Plan)</h3>
-      </div>
-      <div class="card-body">
+    <div class="{% if image_data_uri %}screening-layout{% endif %}">
+      {% if image_data_uri %}
+        <div>
+          <img src="{{ image_data_uri }}" alt="Uploaded leaf photo preview" class="screening-thumb">
+          <span class="form-hint" style="display:block; margin-top:6px;">Inline preview only — temp upload already deleted.</span>
+        </div>
+      {% endif %}
 
-        <!-- Chemical Spray -->
-        <div class="treatment-item chem">
-          <div class="ti-icon">🧪</div>
-          <div>
-            <div class="ti-label">రసాయన నివారణ మందు (Chemical Treatment)</div>
-            <div class="ti-desc">{{ disease.pesticide }}</div>
-          </div>
+      <div class="stack-md">
+        <div>
+          <h3 style="margin:0 0 4px; font-size:1.15rem; font-weight:800;">
+            {{ dz.disease_label | default(dz.disease | default('Not Assessed')) }}
+          </h3>
+          {% if dz.disease_telugu %}
+            <div style="color:var(--color-text-secondary); font-size:0.92rem;">{{ dz.disease_telugu }}</div>
+          {% endif %}
+          {% if dz.confidence_note %}
+            <p class="form-hint" style="margin:6px 0 0;">{{ dz.confidence_note }}</p>
+          {% endif %}
         </div>
 
-        <!-- Organic Solution -->
-        <div class="treatment-item org">
-          <div class="ti-icon">🌿</div>
-          <div>
-            <div class="ti-label">సేంద్రియ / సహజ పద్ధతి (Eco-Friendly / Organic Option)</div>
-            <div class="ti-desc">{{ disease.organic }}</div>
+        {% if symptoms %}
+          <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
+            <span class="form-hint" style="font-weight:700;">Selected symptoms:</span>
+            {% for sym in symptoms %}
+              <span class="badge badge-slate">{{ sym }}</span>
+            {% endfor %}
           </div>
-        </div>
+        {% endif %}
 
-        <!-- Fertilizer Schedule -->
-        <div class="treatment-item fert">
-          <div class="ti-icon">🌾</div>
-          <div>
-            <div class="ti-label">ఎరువుల యాజమాన్యం (Nutrient Management)</div>
-            <div class="ti-desc">{{ disease.fertilizer }}</div>
+        {% if dz.pesticide or dz.organic or dz.fertilizer %}
+          <div class="grid-3">
+            {% if dz.pesticide %}
+              <div class="advisory-block">
+                <h4>Chemical Reference (Verify Locally)</h4>
+                <p>{{ dz.pesticide }}</p>
+              </div>
+            {% endif %}
+            {% if dz.organic %}
+              <div class="advisory-block">
+                <h4>Organic Option</h4>
+                <p>{{ dz.organic }}</p>
+              </div>
+            {% endif %}
+            {% if dz.fertilizer %}
+              <div class="advisory-block">
+                <h4>Nutrient / Support Note</h4>
+                <p>{{ dz.fertilizer }}</p>
+              </div>
+            {% endif %}
           </div>
-        </div>
-
-        <!-- Tips & Precautions -->
-        <div class="treatment-item tips">
-          <div class="ti-icon">💡</div>
-          <div>
-            <div class="ti-label">స్ప్రే చేయాల్సిన సమయం & జాగ్రత్తలు (Best Practices)</div>
-            <div class="ti-desc">{{ disease.tips }}</div>
-          </div>
-        </div>
-
-        <!-- Symptoms & Image Inspection Note -->
-        {% if image_path %}
-          <div class="image-inspect">
-            <img src="/{{ image_path }}" alt="Crop Leaf Scan">
+        {% else %}
+          <div class="alert alert-neutral">
+            <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true" style="margin-top:2px;"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
             <div>
-              <strong style="font-size:13px;">పరిశీలించిన ఆకు ఫోటో (Scanned Leaf)</strong>
-              <div style="font-size:12px; color:var(--text-muted); margin-top:2px;">{{ disease.symptoms }}</div>
+              <strong>No pesticide or chemical treatment prescribed:</strong>
+              {% if dz.source_type == 'vision_unavailable' %}
+                Your photo passed validation, but automated vision screening is unavailable or timed out. Select observed symptoms or consult a local agronomist.
+              {% else %}
+                No leaf photo or symptom evidence was provided. Monitor fields weekly for spots, wilting, curling, or pest damage and keep field hygiene strong.
+              {% endif %}
             </div>
           </div>
         {% endif %}
 
+        {% if dz.tips %}
+          <div class="advisory-block">
+            <h4 data-i18n="res_screening_note">General Advisory &amp; Next Steps</h4>
+            <p>{{ dz.tips }}</p>
+          </div>
+        {% endif %}
+
+        {% if dz.disclaimer %}
+          <p class="form-hint" style="margin:0;">{{ dz.disclaimer }}</p>
+        {% endif %}
+      </div>
+    </div>
+  </section>
+
+  <!-- Interactive Charts Row -->
+  <section class="grid-2" aria-label="Interactive analytical charts">
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title" data-i18n="res_model_chart_title">Permutation Feature Importance</h2>
+          <p class="card-subtitle" data-i18n="res_model_chart_sub">Measured on the untouched test split for the selected Ridge Regression pipeline.</p>
+        </div>
+      </div>
+      <div class="chart-box">
+        {% if is_ml and feat_imp %}
+          <canvas id="resultFeatureChart" aria-label="Feature importance chart"></canvas>
+        {% else %}
+          <div class="chart-fallback">
+            Feature importance chart is shown for ML-supported crop &amp; soil runs.
+            Visit <a href="{{ url_for('methodology') }}" style="margin-left:4px;">Model Insights</a> to inspect the full 5-model benchmark.
+          </div>
+        {% endif %}
       </div>
     </div>
 
-    <!-- Action Bar -->
-    <div class="action-bar">
-      <button type="button" class="btn-action whatsapp" onclick="shareOnWhatsApp()">
-        💬 WhatsApp లో రైతులకు పంపండి
-      </button>
-      <button type="button" class="btn-action secondary" onclick="window.print()">
-        🖨️ నివేదిక ముద్రించు (Print)
-      </button>
-      <a href="/" class="btn-action primary">
-        🌾 మరో పంటను విశ్లేషించు (New Analysis)
-      </a>
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">Financial Breakdown Chart</h2>
+          <p class="card-subtitle">Updates live as you enter selling price and cost components below.</p>
+        </div>
+      </div>
+      <div class="chart-box">
+        <canvas id="financeBreakdownChart" aria-label="Revenue, Total Cost, and Net Profit bar chart"></canvas>
+      </div>
+    </div>
+  </section>
+
+  <!-- Interactive Scenario Simulator -->
+  <section class="card simulator-card" aria-labelledby="sim-heading">
+    <div class="card-header">
+      <div class="card-title-group">
+        <span class="card-icon" aria-hidden="true">
+          <svg class="icon" viewBox="0 0 24 24"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+        </span>
+        <div>
+          <h2 id="sim-heading" class="card-title" data-i18n="res_sim_title">Interactive Scenario Simulator</h2>
+          <p class="card-subtitle" data-i18n="res_sim_sub">Adjust rainfall, temperature, soil quality, or acreage to query the live POST /api/predict model.</p>
+        </div>
+      </div>
+      {% if is_ml %}
+        <span id="simStatusBadge" class="badge badge-green">Live API Ready</span>
+      {% endif %}
     </div>
 
-  </main>
+    {% if is_ml %}
+      <div class="grid-main-aside">
+        <div class="stack-md">
+          <div class="sim-slider-row">
+            <div class="sim-slider-head">
+              <label for="simRain">Rainfall</label>
+              <span id="simRainVal">{{ rainfall | fmt_num(1) }}</span>
+            </div>
+            <input id="simRain" type="range" min="100" max="1200" step="10" value="{{ rainfall }}" class="range-input">
+          </div>
+          <div class="sim-slider-row">
+            <div class="sim-slider-head">
+              <label for="simTemp">Temperature</label>
+              <span id="simTempVal">{{ temperature | fmt_num(1) }} °C</span>
+            </div>
+            <input id="simTemp" type="range" min="15" max="42" step="0.5" value="{{ temperature }}" class="range-input">
+          </div>
+          <div class="sim-slider-row">
+            <div class="sim-slider-head">
+              <label for="simSoilQ">Soil Quality</label>
+              <span id="simSoilQVal">{{ soil_quality | fmt_num(1) }} / 10</span>
+            </div>
+            <input id="simSoilQ" type="range" min="1" max="10" step="0.5" value="{{ soil_quality }}" class="range-input">
+          </div>
+          <div class="sim-slider-row">
+            <div class="sim-slider-head">
+              <label for="simAcre">Area Factor</label>
+              <span id="simAcreVal">{{ acre | fmt_num(1) }}×</span>
+            </div>
+            <input id="simAcre" type="range" min="0.5" max="25" step="0.5" value="{{ acre if acre <= 25 else 25 }}" class="range-input">
+          </div>
+        </div>
 
-  <footer>
-    🌾 కిసాన్ AI / KisanAI – స్మార్ట్ వ్యవసాయ సలహా వేదిక &bull; తెలుగు రైతు మిత్రుడు &bull; Production v3.0
-  </footer>
+        <div class="sim-result-box" aria-live="polite">
+          <span class="kpi-label">Simulated Estimate</span>
+          <div class="kpi-value positive" id="simYieldPerAcre">{{ yield_per_acre | fmt_num(1) }} {{ short_unit }}</div>
+          <div style="font-size:0.95rem; font-weight:700;" id="simTotalYield">Scaled total: {{ total_yield | fmt_num(1) }} {{ short_unit }}</div>
+          <div class="form-hint" id="simDelta">Baseline run loaded</div>
+          <button type="button" id="simResetBtn" class="btn btn-secondary btn-sm" style="align-self:flex-start; margin-top:6px;">Reset to Submitted</button>
+        </div>
+      </div>
+    {% else %}
+      <div class="alert alert-neutral">
+        <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true" style="margin-top:2px;"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+        <span data-i18n="res_sim_disabled">Live ML simulation is disabled because this crop/soil category is outside the trained dataset.</span>
+      </div>
+    {% endif %}
+  </section>
 
-  <script>
-    const TE_AUDIO_URL = "{{ te_audio }}";
-    const EN_AUDIO_URL = "{{ en_audio }}";
-    const TE_TEXT = "{{ te_speech }}";
-    const EN_TEXT = "{{ en_speech }}";
+  <!-- Live Editable Financial Calculator -->
+  <section class="card" aria-labelledby="finance-heading">
+    <div class="card-header">
+      <div class="card-title-group">
+        <span class="card-icon" aria-hidden="true">
+          <svg class="icon" viewBox="0 0 24 24"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+        </span>
+        <div>
+          <h2 id="finance-heading" class="card-title" data-i18n="res_fin_title">Editable Financial Calculator</h2>
+          <p class="card-subtitle" data-i18n="res_fin_sub">Adjust selling price and cost components to compute Revenue, Total Cost, Net Profit, and BCR in real time.</p>
+        </div>
+      </div>
+      <span id="finStatusBadge" class="badge badge-slate">
+        {% if ec.status == 'complete' %}Complete{% elif ec.status == 'revenue_only' %}Revenue Only{% else %}Awaiting User Inputs{% endif %}
+      </span>
+    </div>
 
-    let currentAudio = null;
+    {% if not verified %}
+    <div class="research-notice" role="note" style="margin-bottom:16px;">
+      <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true" style="margin-top:2px;"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+      <span><strong>Illustrative calculator warning:</strong> Because the underlying yield dataset units are unverified, verify that your entered price per unit matches the same real-world unit before using financial outputs.</span>
+    </div>
+    {% endif %}
 
-    function playAudioUrl(url, fallbackText, lang) {
-      stopSpeech();
-      if (url && url.length > 0) {
-        currentAudio = new Audio("/" + url);
-        currentAudio.play().catch(err => {
-          console.log("Audio file play blocked, using Web Speech API fallback:", err);
-          speakClientSide(fallbackText, lang);
+    {% set cb = ec.cost_breakdown | default({}) %}
+    <div class="form-grid" style="grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom:18px;">
+      <div class="form-field">
+        <label for="finPrice" class="form-label">Selling Price (₹/{{ short_unit }})</label>
+        <input id="finPrice" type="number" step="0.1" min="0" value="{{ ec.price_per_kg if ec.price_per_kg is not none else '' }}" placeholder="Enter ₹/unit" class="form-input">
+      </div>
+      <div class="form-field">
+        <label for="finSeed" class="form-label">Seed Cost (₹)</label>
+        <input id="finSeed" type="number" step="1" min="0" value="{{ cb.seed if cb.seed is not none and cb.seed > 0 else '' }}" placeholder="0" class="form-input">
+      </div>
+      <div class="form-field">
+        <label for="finLabour" class="form-label">Labour Cost (₹)</label>
+        <input id="finLabour" type="number" step="1" min="0" value="{{ cb.labour if cb.labour is not none and cb.labour > 0 else '' }}" placeholder="0" class="form-input">
+      </div>
+      <div class="form-field">
+        <label for="finFert" class="form-label">Fertilizer &amp; Inputs (₹)</label>
+        <input id="finFert" type="number" step="1" min="0" value="{{ cb.fertilizer if cb.fertilizer is not none and cb.fertilizer > 0 else '' }}" placeholder="0" class="form-input">
+      </div>
+      <div class="form-field">
+        <label for="finIrr" class="form-label">Irrigation &amp; Power (₹)</label>
+        <input id="finIrr" type="number" step="1" min="0" value="{{ cb.irrigation if cb.irrigation is not none and cb.irrigation > 0 else '' }}" placeholder="0" class="form-input">
+      </div>
+      <div class="form-field">
+        <label for="finOther" class="form-label">Other Costs (₹)</label>
+        <input id="finOther" type="number" step="1" min="0" value="{{ cb.other if cb.other is not none and cb.other > 0 else '' }}" placeholder="0" class="form-input">
+      </div>
+    </div>
+
+    <div class="grid-4">
+      <div class="kpi-card">
+        <span class="kpi-label">Gross Revenue</span>
+        <span class="kpi-value" id="finRevenueOut">{{ ec.formatted_revenue if ec.formatted_revenue else '—' }}</span>
+        <span class="kpi-meta" id="finYieldBasis">
+          {% if is_ml %}Based on {{ total_yield | fmt_num(0) }} {{ short_unit }}{% else %}No ML yield available{% endif %}
+        </span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Total Cost</span>
+        <span class="kpi-value" id="finCostOut">{{ ec.formatted_total_cost if ec.formatted_total_cost else '—' }}</span>
+        <span class="kpi-meta">Sum of entered costs</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Net Profit / Loss</span>
+        <span class="kpi-value" id="finProfitOut">{{ ec.formatted_net_profit if ec.formatted_net_profit else '—' }}</span>
+        <span class="kpi-meta" id="finMarginOut">Enter price &amp; costs</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Benefit-Cost Ratio (BCR)</span>
+        <span class="kpi-value" id="finBcrOut">{{ ec.bcr_ratio if ec.bcr_ratio else '—' }}</span>
+        <span class="kpi-meta">Revenue ÷ Total Cost</span>
+      </div>
+    </div>
+    <p class="form-hint" style="margin:10px 0 0;">
+      No assumed market prices or default cultivation costs are injected. Figures depend strictly on your inputs.
+    </p>
+  </section>
+
+  <!-- On-Demand Bilingual Audio Advisory -->
+  <section class="card card-tight no-print" aria-labelledby="audio-heading">
+    <div class="card-header" style="margin-bottom:12px;">
+      <div class="card-title-group">
+        <span class="card-icon blue" aria-hidden="true">
+          <svg class="icon icon-sm" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+        </span>
+        <div>
+          <h2 id="audio-heading" class="card-title" style="font-size:1rem;" data-i18n="res_audio_title">On-Demand Audio Advisory</h2>
+          <p class="card-subtitle" data-i18n="res_audio_sub">Generated only when requested (no auto-play). Falls back to browser speech synthesis if server TTS is unavailable.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="audio-panel">
+      <button type="button" id="playTeBtn" class="btn btn-secondary btn-sm" data-i18n="res_audio_te">Play Telugu</button>
+      <button type="button" id="playEnBtn" class="btn btn-secondary btn-sm" data-i18n="res_audio_en">Play English</button>
+      <button type="button" id="stopAudioBtn" class="btn btn-ghost btn-sm" disabled data-i18n="res_audio_stop">Stop</button>
+      <audio id="advisoryAudio" controls hidden></audio>
+      <span id="audioStatusText" class="form-hint"></span>
+    </div>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    'use strict';
+    {% set _yd = yield_detail | default({}) %}
+    {% set _dz = disease | default({}) %}
+    {% set _feat_imp = (_yd.model_explanation.feature_importances if _yd.model_explanation is defined and _yd.model_explanation and _yd.model_explanation.feature_importances is defined else {}) %}
+    {% set _verified = units_verified | default(_yd.units_verified | default(false)) %}
+    var REPORT = {{ {
+      "crop": crop_type,
+      "crop_label": (crop_info.en if crop_info is defined and crop_info else crop_type),
+      "soil": soil_type,
+      "soil_label": (soil_info.en if soil_info is defined and soil_info else soil_type),
+      "acre": acre,
+      "rainfall": rainfall,
+      "temperature": temperature,
+      "soil_quality": soil_quality,
+      "mode": mode,
+      "ml_prediction_available": ml_prediction_available,
+      "units_verified": _verified,
+      "yield_unit_label": (yield_unit_label | default(_yd.yield_unit_label | default('yield units (unverified)'))),
+      "short_unit": ('kg' if _verified else 'units'),
+      "yield_per_acre_kg": yield_per_acre,
+      "total_yield_kg": total_yield,
+      "range_low": (_yd.range_low if _yd.range_low is defined and _yd.range_low is not none else _yd.range_low_kg | default(none)),
+      "range_high": (_yd.range_high if _yd.range_high is defined and _yd.range_high is not none else _yd.range_high_kg | default(none)),
+      "training_mean": (_yd.training_mean_value if _yd.training_mean_value is defined and _yd.training_mean_value is not none else _yd.training_mean_kg | default(none)),
+      "feature_importances": _feat_imp,
+      "disease_label": _dz.disease_label | default(_dz.disease | default('Not Assessed')),
+      "te_speech": te_speech | default(''),
+      "en_speech": en_speech | default('')
+    } | tojson }};
+
+    // --- 1. Units Toggle (only active when dataset units are verified) ---
+    function updateYieldKPIs(unit) {
+      if (!REPORT.units_verified || !REPORT.ml_prediction_available || !Number.isFinite(Number(REPORT.yield_per_acre_kg))) return;
+      var kpa = window.KisanAI.convertYieldUnit(REPORT.yield_per_acre_kg, unit);
+      var tot = window.KisanAI.convertYieldUnit(REPORT.total_yield_kg, unit);
+      var dec = unit === 'kg' ? 1 : 2;
+      var elAcre = document.getElementById('kpiYieldPerAcre');
+      var elTotal = document.getElementById('kpiTotalYield');
+      if (elAcre) elAcre.textContent = window.KisanAI.formatNumber(kpa.value, dec) + ' ' + kpa.label;
+      if (elTotal) elTotal.textContent = window.KisanAI.formatNumber(tot.value, dec) + ' ' + tot.label;
+    }
+
+    document.querySelectorAll('[data-unit]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        document.querySelectorAll('[data-unit]').forEach(function (b) {
+          b.classList.remove('active');
+          b.setAttribute('aria-pressed', 'false');
         });
-      } else {
-        speakClientSide(fallbackText, lang);
-      }
-    }
-
-    function speakClientSide(text, lang) {
-      if ('speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-        const utterance = new SpeechSynthesisUtterance(text);
-        utterance.lang = lang === 'te' ? 'te-IN' : 'en-IN';
-        utterance.rate = 0.95;
-        window.speechSynthesis.speak(utterance);
-      }
-    }
-
-    function playTeluguSpeech() {
-      playAudioUrl(TE_AUDIO_URL, TE_TEXT, 'te');
-    }
-
-    function playEnglishSpeech() {
-      playAudioUrl(EN_AUDIO_URL, EN_TEXT, 'en');
-    }
-
-    function stopSpeech() {
-      if (currentAudio) {
-        currentAudio.pause();
-        currentAudio.currentTime = 0;
-      }
-      if ('speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-      }
-    }
-
-    function shareOnWhatsApp() {
-      const msg = `🌾 *కిసాన్ AI పంట నివేదిక - KisanAI Report*\n\n` +
-        `🌱 *పంట:* {{ crop_info.te }}\n` +
-        `🔍 *వ్యాధి స్థితి:* {{ disease.disease_telugu }} ({{ disease.disease }})\n` +
-        `🧪 *రసాయన మందు:* {{ disease.pesticide }}\n` +
-        `🌿 *సేంద్రియ నివారణ:* {{ disease.organic }}\n` +
-        `🌾 *దిగుబడి:* ఎకరానికి {{ yield_per_acre }} kg (మొత్తం {{ total_yield }} kg)\n` +
-        `💰 *అంచనా రాబడి:* {{ economics.formatted_revenue }}\n\n` +
-        `*రైతు మిత్రుడు - కిసాన్ AI సహాయకుడు*`;
-      const url = "https://api.whatsapp.com/send?text=" + encodeURIComponent(msg);
-      window.open(url, '_blank');
-    }
-
-    // Auto-play Telugu advisory after 1.5 seconds if permitted by user's browser
-    window.addEventListener('load', () => {
-      setTimeout(() => {
-        playTeluguSpeech();
-      }, 1500);
+        btn.classList.add('active');
+        btn.setAttribute('aria-pressed', 'true');
+        updateYieldKPIs(btn.getAttribute('data-unit'));
+      });
     });
-  </script>
 
-</body>
-</html>
+    // --- 2. Save to Local History & Print ---
+    var saveBtn = document.getElementById('saveHistoryBtn');
+    if (saveBtn) {
+      saveBtn.addEventListener('click', function () {
+        window.KisanAI.addHistoryEntry({
+          crop: REPORT.crop,
+          crop_label: REPORT.crop_label,
+          soil: REPORT.soil,
+          soil_label: REPORT.soil_label,
+          acre: REPORT.acre,
+          rainfall: REPORT.rainfall,
+          temperature: REPORT.temperature,
+          mode: REPORT.mode,
+          units_verified: REPORT.units_verified,
+          yield_per_acre_kg: REPORT.yield_per_acre_kg,
+          total_yield_kg: REPORT.total_yield_kg,
+          disease_label: REPORT.disease_label
+        });
+        saveBtn.disabled = true;
+        saveBtn.querySelector('span').textContent = window.KisanAI.t('res_saved');
+        window.KisanAI.showToast('Saved to local browser history.', 'success', 2600);
+      });
+    }
+
+    var printBtn = document.getElementById('printReportBtn');
+    if (printBtn) {
+      printBtn.addEventListener('click', function () { window.print(); });
+    }
+
+    // --- 3. Live Editable Financial Calculator + Chart.js ---
+    var finChart = null;
+    var activeYield = Number(REPORT.total_yield_kg);
+
+    function parseOptNum(id) {
+      var raw = document.getElementById(id).value;
+      if (raw === '' || raw === null || raw === undefined) return null;
+      var num = Number(raw);
+      return Number.isFinite(num) && num >= 0 ? num : null;
+    }
+
+    function computeFinance() {
+      var price = parseOptNum('finPrice');
+      var costIds = ['finSeed', 'finLabour', 'finFert', 'finIrr', 'finOther'];
+      var anyCost = false;
+      var totalCost = 0;
+      costIds.forEach(function (id) {
+        var v = parseOptNum(id);
+        if (v !== null) {
+          anyCost = true;
+          totalCost += v;
+        }
+      });
+
+      var rev = (REPORT.ml_prediction_available && Number.isFinite(activeYield) && price !== null)
+        ? activeYield * price
+        : null;
+      var profit = (rev !== null && anyCost) ? (rev - totalCost) : null;
+      var bcr = (rev !== null && anyCost && totalCost > 0) ? (rev / totalCost) : null;
+      var margin = (rev !== null && rev > 0 && profit !== null) ? (profit / rev) * 100 : null;
+
+      var badge = document.getElementById('finStatusBadge');
+      document.getElementById('finRevenueOut').textContent = rev !== null ? window.KisanAI.formatINR(rev) : '—';
+      document.getElementById('finCostOut').textContent = anyCost ? window.KisanAI.formatINR(totalCost) : '—';
+
+      var profitEl = document.getElementById('finProfitOut');
+      profitEl.textContent = profit !== null ? window.KisanAI.formatINR(profit) : '—';
+      profitEl.className = 'kpi-value' + (profit === null ? '' : (profit >= 0 ? ' positive' : ' negative'));
+
+      document.getElementById('finMarginOut').textContent = margin !== null
+        ? ('Profit margin: ' + margin.toFixed(1) + '%')
+        : 'Enter price & costs';
+      document.getElementById('finBcrOut').textContent = bcr !== null ? (bcr.toFixed(2) + 'x') : '—';
+
+      if (rev !== null && anyCost) {
+        badge.className = 'badge badge-green';
+        badge.textContent = 'Complete';
+      } else if (rev !== null) {
+        badge.className = 'badge badge-blue';
+        badge.textContent = 'Revenue Only';
+      } else {
+        badge.className = 'badge badge-slate';
+        badge.textContent = 'Awaiting User Inputs';
+      }
+
+      updateFinanceChart(rev || 0, anyCost ? totalCost : 0, profit || 0, rev !== null || anyCost);
+    }
+
+    function updateFinanceChart(rev, cost, profit, hasData) {
+      if (!finChart) return;
+      finChart.data.datasets[0].data = hasData ? [rev, cost, profit] : [0, 0, 0];
+      finChart.data.datasets[0].backgroundColor = [
+        '#15803d',
+        '#b45309',
+        profit >= 0 ? '#0f5132' : '#b91c1c'
+      ];
+      finChart.update();
+    }
+
+    ['finPrice', 'finSeed', 'finLabour', 'finFert', 'finIrr', 'finOther'].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) el.addEventListener('input', computeFinance);
+    });
+
+    // --- 4. Chart.js Init ---
+    function initCharts() {
+      if (typeof Chart === 'undefined') {
+        document.querySelectorAll('.chart-box').forEach(function (box) {
+          if (!box.querySelector('.chart-fallback')) {
+            box.innerHTML = '<div class="chart-fallback">Chart.js unavailable (offline or blocked). Numeric readouts remain live.</div>';
+          }
+        });
+        return;
+      }
+
+      var fiCanvas = document.getElementById('resultFeatureChart');
+      var fiKeys = Object.keys(REPORT.feature_importances || {});
+      if (fiCanvas && fiKeys.length) {
+        new Chart(fiCanvas, {
+          type: 'bar',
+          data: {
+            labels: fiKeys,
+            datasets: [{
+              label: 'Permutation Importance (%)',
+              data: fiKeys.map(function (k) { return Number(REPORT.feature_importances[k]) || 0; }),
+              backgroundColor: ['#0f5132', '#15803d', '#22c55e', '#4ade80', '#86efac'],
+              borderRadius: 6
+            }]
+          },
+          options: {
+            indexAxis: 'y',
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              x: { beginAtZero: true, max: 100, ticks: { callback: function (v) { return v + '%'; } } }
+            }
+          }
+        });
+      }
+
+      var finCanvas = document.getElementById('financeBreakdownChart');
+      if (finCanvas) {
+        finChart = new Chart(finCanvas, {
+          type: 'bar',
+          data: {
+            labels: ['Gross Revenue', 'Total Cost', 'Net Profit'],
+            datasets: [{
+              label: 'Amount (INR)',
+              data: [0, 0, 0],
+              backgroundColor: ['#15803d', '#b45309', '#0f5132'],
+              borderRadius: 6
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                callbacks: {
+                  label: function (ctx) { return window.KisanAI.formatINR(ctx.parsed.y); }
+                }
+              }
+            },
+            scales: {
+              y: {
+                ticks: {
+                  callback: function (v) { return '₹' + Number(v).toLocaleString('en-IN'); }
+                }
+              }
+            }
+          }
+        });
+        computeFinance();
+      }
+    }
+
+    if (document.readyState === 'complete') initCharts();
+    else window.addEventListener('load', initCharts);
+
+    // --- 5. Interactive Scenario Simulator (POST /api/predict) ---
+    var simRain = document.getElementById('simRain');
+    if (simRain && REPORT.ml_prediction_available) {
+      var simTemp = document.getElementById('simTemp');
+      var simSoilQ = document.getElementById('simSoilQ');
+      var simAcre = document.getElementById('simAcre');
+      var simStatus = document.getElementById('simStatusBadge');
+      var simTimer = null;
+
+      function syncSimLabels() {
+        document.getElementById('simRainVal').textContent = Number(simRain.value).toFixed(1);
+        document.getElementById('simTempVal').textContent = Number(simTemp.value).toFixed(1) + ' °C';
+        document.getElementById('simSoilQVal').textContent = Number(simSoilQ.value).toFixed(1) + ' / 10';
+        document.getElementById('simAcreVal').textContent = Number(simAcre.value).toFixed(1) + '×';
+      }
+
+      function querySimulator() {
+        simStatus.className = 'badge badge-blue';
+        simStatus.textContent = 'Querying API...';
+        fetch('/api/predict', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            crop_type: REPORT.crop,
+            soil_type: REPORT.soil,
+            rainfall: Number(simRain.value),
+            temperature: Number(simTemp.value),
+            soil_quality: Number(simSoilQ.value),
+            acre: Number(simAcre.value)
+          })
+        })
+          .then(function (r) { return r.json(); })
+          .then(function (data) {
+            var ypa = data.yield_value !== undefined && data.yield_value !== null ? Number(data.yield_value) : Number(data.yield_per_acre_kg);
+            var tot = Number(data.total_yield_kg);
+            if (!data.success || !Number.isFinite(ypa)) {
+              simStatus.className = 'badge badge-amber';
+              simStatus.textContent = 'Unavailable';
+              return;
+            }
+            var delta = ypa - Number(REPORT.yield_per_acre_kg);
+            var sign = delta >= 0 ? '+' : '';
+            document.getElementById('simYieldPerAcre').textContent = window.KisanAI.formatNumber(ypa, 1) + ' ' + REPORT.short_unit;
+            document.getElementById('simTotalYield').textContent = 'Scaled total: ' + window.KisanAI.formatNumber(tot, 1) + ' ' + REPORT.short_unit;
+            document.getElementById('simDelta').textContent = 'Delta vs submitted: ' + sign + window.KisanAI.formatNumber(delta, 1) + ' ' + REPORT.short_unit;
+            simStatus.className = 'badge badge-green';
+            simStatus.textContent = 'Live API Updated';
+          })
+          .catch(function () {
+            simStatus.className = 'badge badge-red';
+            simStatus.textContent = 'API Error';
+          });
+      }
+
+      [simRain, simTemp, simSoilQ, simAcre].forEach(function (slider) {
+        slider.addEventListener('input', function () {
+          syncSimLabels();
+          window.clearTimeout(simTimer);
+          simTimer = window.setTimeout(querySimulator, 220);
+        });
+      });
+
+      document.getElementById('simResetBtn').addEventListener('click', function () {
+        simRain.value = REPORT.rainfall;
+        simTemp.value = REPORT.temperature;
+        simSoilQ.value = REPORT.soil_quality;
+        simAcre.value = Math.min(25, REPORT.acre);
+        syncSimLabels();
+        querySimulator();
+      });
+    }
+
+    // --- 6. On-Demand Audio Advisory (POST /api/tts + Web Speech fallback) ---
+    var playTeBtn = document.getElementById('playTeBtn');
+    var playEnBtn = document.getElementById('playEnBtn');
+    var stopAudioBtn = document.getElementById('stopAudioBtn');
+    var audioEl = document.getElementById('advisoryAudio');
+    var audioStatus = document.getElementById('audioStatusText');
+
+    function stopAllAudio() {
+      if (audioEl) {
+        audioEl.pause();
+        audioEl.currentTime = 0;
+      }
+      if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+      stopAudioBtn.disabled = true;
+      audioStatus.textContent = 'Stopped.';
+    }
+
+    function speakBrowserFallback(text, lang) {
+      if (!('speechSynthesis' in window)) {
+        audioStatus.textContent = 'Browser speech synthesis unavailable.';
+        window.KisanAI.showToast('Audio playback unavailable in this browser.', 'warning');
+        return;
+      }
+      var utter = new SpeechSynthesisUtterance(text);
+      utter.lang = lang === 'te' ? 'te-IN' : 'en-IN';
+      utter.onend = function () {
+        stopAudioBtn.disabled = true;
+        audioStatus.textContent = 'Playback finished (browser speech).';
+      };
+      stopAudioBtn.disabled = false;
+      audioStatus.textContent = 'Playing via browser speech fallback...';
+      window.speechSynthesis.speak(utter);
+    }
+
+    function playAdvisory(lang) {
+      stopAllAudio();
+      var text = lang === 'te' ? REPORT.te_speech : REPORT.en_speech;
+      if (!text) {
+        window.KisanAI.showToast('No advisory text available for playback.', 'warning');
+        return;
+      }
+      playTeBtn.disabled = true;
+      playEnBtn.disabled = true;
+      audioStatus.textContent = 'Generating audio...';
+
+      fetch('/api/tts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: text.slice(0, 900), lang: lang })
+      })
+        .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, data: d }; }); })
+        .then(function (res) {
+          if (res.ok && res.data && res.data.audio_url) {
+            audioEl.src = res.data.audio_url;
+            audioEl.hidden = false;
+            stopAudioBtn.disabled = false;
+            audioStatus.textContent = 'Playing server-generated audio (' + lang.toUpperCase() + ').';
+            audioEl.play().catch(function () {
+              audioStatus.textContent = 'Audio ready — press play on the player control.';
+            });
+          } else {
+            speakBrowserFallback(text, lang);
+          }
+        })
+        .catch(function () {
+          speakBrowserFallback(text, lang);
+        })
+        .finally(function () {
+          playTeBtn.disabled = false;
+          playEnBtn.disabled = false;
+        });
+    }
+
+    if (audioEl) {
+      audioEl.addEventListener('ended', function () {
+        stopAudioBtn.disabled = true;
+        audioStatus.textContent = 'Playback finished.';
+      });
+    }
+    if (playTeBtn) playTeBtn.addEventListener('click', function () { playAdvisory('te'); });
+    if (playEnBtn) playEnBtn.addEventListener('click', function () { playAdvisory('en'); });
+    if (stopAudioBtn) stopAudioBtn.addEventListener('click', stopAllAudio);
+  })();
+</script>
+{% endblock %}

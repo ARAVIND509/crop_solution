@@ -1,805 +1,773 @@
-<!DOCTYPE html>
-<html lang="te">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>కిసాన్ AI – Smart Crop Doctor & Yield Advisor</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Telugu:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <style>
-    :root {
-      --primary: #0f5132;
-      --primary-light: #198754;
-      --primary-dark: #0a3622;
-      --accent: #e67e22;
-      --accent-gold: #f1c40f;
-      --bg-gradient: linear-gradient(135deg, #f4fbf7 0%, #e8f5e9 50%, #edf7ed 100%);
-      --card-bg: rgba(255, 255, 255, 0.95);
-      --card-border: rgba(25, 135, 84, 0.15);
-      --text-main: #14281d;
-      --text-muted: #527361;
-      --radius-lg: 20px;
-      --radius-md: 12px;
-      --shadow-sm: 0 4px 12px rgba(15, 81, 50, 0.06);
-      --shadow-md: 0 10px 30px rgba(15, 81, 50, 0.12);
-      --shadow-lg: 0 20px 45px rgba(15, 81, 50, 0.16);
-    }
+{% extends "base.html" %}
 
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      font-family: 'Plus Jakarta Sans', 'Noto Sans Telugu', sans-serif;
-      background: var(--bg-gradient);
-      color: var(--text-main);
-      min-height: 100vh;
-      line-height: 1.5;
-    }
+{% block title %}KisanAI — Honest Crop Yield Estimate &amp; Leaf Screening{% endblock %}
 
-    /* Top Navigation Bar */
-    header {
-      background: rgba(15, 81, 50, 0.95);
-      backdrop-filter: blur(12px);
-      color: #fff;
-      padding: 14px 24px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      position: sticky;
-      top: 0;
-      z-index: 100;
-      box-shadow: 0 4px 20px rgba(10, 54, 34, 0.3);
-    }
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
-    .brand-icon {
-      font-size: 28px;
-      background: rgba(255, 255, 255, 0.15);
-      width: 46px;
-      height: 46px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      border-radius: 12px;
-      border: 1px solid rgba(255, 255, 255, 0.25);
-    }
-    .brand-title {
-      font-size: 20px;
-      font-weight: 800;
-      letter-spacing: -0.02em;
-    }
-    .brand-subtitle {
-      font-size: 11px;
-      opacity: 0.85;
-      font-weight: 500;
-    }
-    .nav-actions {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-    .lang-toggle {
-      background: rgba(255, 255, 255, 0.18);
-      border: 1.5px solid rgba(255, 255, 255, 0.35);
-      color: #fff;
-      padding: 6px 14px;
-      border-radius: 50px;
-      font-weight: 700;
-      font-size: 13px;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      transition: all 0.2s;
-    }
-    .lang-toggle:hover {
-      background: rgba(255, 255, 255, 0.3);
-    }
-
-    /* Hero Banner */
-    .hero {
-      text-align: center;
-      padding: 36px 20px 24px;
-      max-width: 900px;
-      margin: 0 auto;
-    }
-    .hero-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      background: #e8f5e9;
-      color: var(--primary);
-      border: 1px solid #c8e6c9;
-      padding: 6px 16px;
-      border-radius: 50px;
-      font-size: 12px;
-      font-weight: 700;
-      margin-bottom: 14px;
-      box-shadow: var(--shadow-sm);
-    }
-    .hero h1 {
-      font-size: clamp(26px, 4.5vw, 38px);
-      font-weight: 800;
-      color: var(--primary-dark);
-      margin-bottom: 10px;
-      line-height: 1.25;
-    }
-    .hero p {
-      font-size: 15px;
-      color: var(--text-muted);
-      max-width: 620px;
-      margin: 0 auto;
-    }
-
-    /* Weather Quick Strip */
-    .weather-strip {
-      max-width: 860px;
-      margin: 0 auto 20px;
-      padding: 0 16px;
-    }
-    .weather-card {
-      background: linear-gradient(90deg, #e8f5e9 0%, #ffffff 100%);
-      border: 1.5px solid #c8e6c9;
-      border-radius: var(--radius-md);
-      padding: 12px 18px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 12px;
-      box-shadow: var(--shadow-sm);
-    }
-    .weather-location {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      font-weight: 700;
-      color: var(--primary);
-      font-size: 14px;
-    }
-    .weather-metrics {
-      display: flex;
-      align-items: center;
-      gap: 16px;
-      font-size: 13px;
-      color: var(--text-main);
-    }
-    .metric-badge {
-      background: #fff;
-      padding: 4px 10px;
-      border-radius: 8px;
-      border: 1px solid #dcdcdc;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      font-weight: 600;
-    }
-    .btn-weather-auto {
-      background: var(--primary-light);
-      color: #fff;
-      border: none;
-      padding: 6px 12px;
-      border-radius: 8px;
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      transition: background 0.2s;
-    }
-    .btn-weather-auto:hover {
-      background: var(--primary);
-    }
-
-    /* Main Container */
-    .main-wrap {
-      max-width: 860px;
-      margin: 0 auto 60px;
-      padding: 0 16px;
-    }
-    .form-card {
-      background: var(--card-bg);
-      border-radius: var(--radius-lg);
-      border: 1px solid var(--card-border);
-      box-shadow: var(--shadow-md);
-      overflow: hidden;
-    }
-
-    /* Section Headers */
-    .section-title {
-      padding: 18px 24px;
-      background: linear-gradient(90deg, #f0fdf4 0%, #ffffff 100%);
-      border-bottom: 1px solid rgba(25, 135, 84, 0.12);
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
-    .section-icon {
-      font-size: 24px;
-      width: 40px;
-      height: 40px;
-      border-radius: 10px;
-      background: #e8f5e9;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
-    }
-    .section-title h3 {
-      font-size: 16px;
-      font-weight: 700;
-      color: var(--primary);
-    }
-    .section-title p {
-      font-size: 12px;
-      color: var(--text-muted);
-    }
-
-    .form-content {
-      padding: 24px;
-    }
-
-    /* Form Grids */
-    .grid-2 {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 18px;
-      margin-bottom: 20px;
-    }
-    .grid-3 {
-      display: grid;
-      grid-template-columns: 1fr 1fr 1fr;
-      gap: 18px;
-      margin-bottom: 20px;
-    }
-    @media (max-width: 640px) {
-      .grid-2, .grid-3 { grid-template-columns: 1fr; }
-    }
-
-    .form-group {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-    .form-label {
-      font-size: 13px;
-      font-weight: 700;
-      color: var(--text-main);
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-    .form-label .badge-req {
-      background: #ffebee;
-      color: #c62828;
-      font-size: 10px;
-      padding: 1px 6px;
-      border-radius: 4px;
-    }
-    .form-control {
-      padding: 12px 14px;
-      border-radius: 10px;
-      border: 1.5px solid #c8e6c9;
-      background: #fdfdfd;
-      font-size: 14px;
-      font-family: inherit;
-      color: var(--text-main);
-      transition: all 0.2s;
-    }
-    .form-control:focus {
-      outline: none;
-      border-color: var(--primary-light);
-      background: #fff;
-      box-shadow: 0 0 0 3px rgba(25, 135, 84, 0.15);
-    }
-    .field-hint {
-      font-size: 11px;
-      color: var(--text-muted);
-    }
-
-    /* Drag & Drop File Upload Zone */
-    .upload-box {
-      border: 2px dashed #81c784;
-      border-radius: var(--radius-md);
-      padding: 24px 16px;
-      text-align: center;
-      background: #f9fffb;
-      cursor: pointer;
-      position: relative;
-      transition: all 0.2s;
-      margin-bottom: 20px;
-    }
-    .upload-box:hover, .upload-box.dragover {
-      border-color: var(--primary);
-      background: #f0fdf4;
-    }
-    .upload-icon {
-      font-size: 40px;
-      margin-bottom: 8px;
-    }
-    .upload-title {
-      font-size: 15px;
-      font-weight: 700;
-      color: var(--primary);
-      margin-bottom: 4px;
-    }
-    .upload-sub {
-      font-size: 12px;
-      color: var(--text-muted);
-    }
-    .file-input {
-      position: absolute;
-      inset: 0;
-      opacity: 0;
-      cursor: pointer;
-      width: 100%;
-      height: 100%;
-    }
-    .preview-container {
-      display: none;
-      align-items: center;
-      justify-content: center;
-      gap: 14px;
-      padding: 12px;
-      background: #fff;
-      border-radius: 10px;
-      border: 1px solid #c8e6c9;
-      margin-top: 10px;
-    }
-    .preview-img {
-      width: 72px;
-      height: 72px;
-      object-fit: cover;
-      border-radius: 8px;
-      border: 1px solid #e0e0e0;
-    }
-    .preview-info {
-      text-align: left;
-      font-size: 13px;
-    }
-    .btn-remove-img {
-      background: #ffebee;
-      color: #c62828;
-      border: none;
-      padding: 4px 10px;
-      border-radius: 6px;
-      font-size: 11px;
-      font-weight: 700;
-      cursor: pointer;
-      margin-top: 4px;
-    }
-
-    /* Symptom Tags */
-    .symptoms-cloud {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-top: 6px;
-      margin-bottom: 20px;
-    }
-    .symptom-chip {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      background: #f1f8e9;
-      border: 1.5px solid #dcedc8;
-      padding: 8px 14px;
-      border-radius: 50px;
-      font-size: 13px;
-      font-weight: 600;
-      cursor: pointer;
-      user-select: none;
-      transition: all 0.2s;
-    }
-    .symptom-chip input {
-      display: none;
-    }
-    .symptom-chip.checked {
-      background: var(--primary);
-      color: #fff;
-      border-color: var(--primary-dark);
-    }
-
-    /* Range slider */
-    .slider-container {
-      display: flex;
-      align-items: center;
-      gap: 14px;
-    }
-    .range-val {
-      font-size: 15px;
-      font-weight: 800;
-      color: var(--primary);
-      min-width: 40px;
-    }
-
-    /* Submit CTA Button */
-    .submit-wrap {
-      padding: 20px 24px;
-      background: #f9fffb;
-      border-top: 1px solid rgba(25, 135, 84, 0.12);
-      text-align: center;
-    }
-    .btn-submit {
-      background: linear-gradient(135deg, var(--primary) 0%, var(--primary-light) 100%);
-      color: #fff;
-      border: none;
-      padding: 16px 36px;
-      border-radius: 50px;
-      font-size: 17px;
-      font-weight: 800;
-      cursor: pointer;
-      box-shadow: 0 6px 20px rgba(25, 135, 84, 0.35);
-      transition: all 0.25s;
-      display: inline-flex;
-      align-items: center;
-      gap: 10px;
-    }
-    .btn-submit:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 10px 25px rgba(25, 135, 84, 0.45);
-    }
-    .btn-submit:active {
-      transform: translateY(0);
-    }
-
-    /* Footer */
-    footer {
-      text-align: center;
-      padding: 24px;
-      font-size: 12px;
-      color: var(--text-muted);
-      border-top: 1px solid rgba(25, 135, 84, 0.1);
-    }
-  </style>
-</head>
-<body>
-
-  <!-- Header -->
-  <header>
-    <div class="brand">
-      <div class="brand-icon">🌾</div>
-      <div>
-        <div class="brand-title">కిసాన్ AI / KisanAI</div>
-        <div class="brand-subtitle">స్మార్ట్ పంట డాక్టర్ & దిగుబడి సలహాదారు (Crop Doctor & Yield Advisor)</div>
+{% block content %}
+<div class="container">
+  <!-- Hero -->
+  <section class="hero-banner" aria-labelledby="index-heading">
+    <div>
+      <div class="hero-eyebrow">
+        <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+        </svg>
+        <span data-i18n="index_eyebrow">Honest Agronomic &amp; ML Workspace</span>
+      </div>
+      <h1 id="index-heading" class="hero-title" data-i18n="index_title">Crop Yield Forecast &amp; Leaf Screening</h1>
+      <p class="hero-desc" data-i18n="index_desc">
+        Enter your field conditions for an experimental Ridge Regression yield estimate on the 6 dataset-trained crops and soils, or run rule-based / AI-assisted leaf screening. Original dataset yield units are unverified and reported honestly.
+      </p>
+      <div class="hero-pills">
+        <span class="hero-pill">
+          <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+          <span data-i18n="pill_ml_scope">6 ML-Trained Crops &amp; Soils</span>
+        </span>
+        <span class="hero-pill">
+          <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          <span data-i18n="pill_private_img">Private Ephemeral Image Handling</span>
+        </span>
+        <span class="hero-pill">
+          <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+          <span data-i18n="pill_bilingual">English &amp; Telugu Advisory</span>
+        </span>
+        {% if not (units_verified | default(false)) %}
+        <span class="hero-pill" style="background:rgba(217,119,6,0.28); border-color:rgba(252,211,77,0.65); color:#fef3c7;">
+          Research Estimate · Units Unverified
+        </span>
+        {% endif %}
       </div>
     </div>
-    <div class="nav-actions">
-      <button type="button" class="lang-toggle" onclick="toggleLanguage()">
-        🌐 <span id="langText">English</span>
-      </button>
-    </div>
-  </header>
-
-  <!-- Hero Section -->
-  <section class="hero">
-    <div class="hero-badge">✨ AI ఆధారిత వ్యవసాయ సాంకేతికత (AI Powered Agritech 3.0)</div>
-    <h1 id="heroHeading">రైతు సంక్షేమ పంట రక్షణ & రాబడి వేదిక</h1>
-    <p id="heroDesc">మీ పంట ఆకు ఫోటో తీయండి, నేల వివరాలు నమోదు చేయండి. వ్యాధి నిర్ధారణ, రసాయన/సేంద్రియ మందులు, మరియు మార్కెట్ రాబడిని తక్షణమే తెలుసుకోండి.</p>
   </section>
 
-  <!-- Live Weather Strip -->
-  <div class="weather-strip">
-    <div class="weather-card">
-      <div class="weather-location">
-        <span>📍</span>
-        <span id="weatherLocLabel">{{ weather.district_name or 'గుంటూరు (Guntur)' }}</span>
-      </div>
-      <div class="weather-metrics">
-        <div class="metric-badge">🌡️ <span id="dispTemp">{{ weather.temperature }}</span>°C</div>
-        <div class="metric-badge">💧 తేమ: <span id="dispHumidity">{{ weather.humidity }}</span>%</div>
-        <div class="metric-badge">🌧️ వర్షపాతం: <span id="dispRain">{{ weather.annual_rainfall_mm or 850 }}</span> mm</div>
-      </div>
-      <button type="button" class="btn-weather-auto" onclick="fetchGPSWeather()">
-        📡 నా GPS వాతావరణం తీసుకో
-      </button>
+  <!-- Inline Error Banner (validation / 413 oversized uploads) -->
+  {% if error %}
+  <div class="alert alert-error" role="alert" style="margin-bottom:20px;">
+    <svg class="icon icon-md" viewBox="0 0 24 24" aria-hidden="true" style="margin-top:2px;">
+      <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+    </svg>
+    <div>
+      <div class="alert-title">Please review your input</div>
+      <div>{{ error }}</div>
     </div>
   </div>
+  {% endif %}
 
-  <!-- Form Container -->
-  <main class="main-wrap">
-    <form action="/predict" method="POST" enctype="multipart/form-data" class="form-card" id="cropForm">
-
-      <!-- Section 1: Leaf Photo & Symptoms -->
-      <div class="section-title">
-        <div class="section-icon">🔬</div>
+  <!-- Live Open-Meteo Weather Strip -->
+  <section class="weather-strip" aria-label="Live district weather">
+    <div class="weather-stats">
+      <div class="weather-stat">
+        <span class="card-icon blue" style="width:36px; height:36px;" aria-hidden="true">
+          <svg class="icon icon-sm" viewBox="0 0 24 24">
+            <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>
+          </svg>
+        </span>
         <div>
-          <h3 id="sec1Title">దశ 1: పంట ఆకు ఫోటో & వ్యాధి లక్షణాలు (Disease Scanner)</h3>
-          <p id="sec1Sub">ఆకు ఫోటో అప్‌లోడ్ చేయండి లేదా కనిపించే లక్షణాలను ఎంచుకోండి</p>
-        </div>
-      </div>
-
-      <div class="form-content">
-        <!-- Drag & Drop Area -->
-        <div class="upload-box" id="dropArea">
-          <div class="upload-icon">📸</div>
-          <div class="upload-title" id="upTitle">ఆకు ఫోటో ఇక్కడ వేయండి లేదా క్లిక్ చేయండి</div>
-          <div class="upload-sub">మొబైల్ కెమెరాతో నేరుగా ఫోటో తీయవచ్చు (JPG, PNG, WebP &bull; Max 10MB)</div>
-          <input type="file" name="image" id="leafImage" class="file-input" accept="image/*" capture="environment" onchange="previewImage(this)">
-        </div>
-
-        <div class="preview-container" id="previewContainer">
-          <img src="" id="imgPreview" class="preview-img" alt="Leaf Preview">
-          <div class="preview-info">
-            <strong id="previewFileName">photo.jpg</strong>
-            <div id="previewFileSize" style="color:var(--text-muted); font-size:11px;">1.2 MB</div>
-            <button type="button" class="btn-remove-img" onclick="removeImage()">✕ తొలగించు (Remove)</button>
-          </div>
-        </div>
-
-        <!-- Symptoms Selection -->
-        <div class="form-group" style="margin-top: 14px;">
-          <label class="form-label">
-            <span>🌿 గమనించిన లక్షణాలు (Observed Symptoms - Optional)</span>
-          </label>
-          <div class="symptoms-cloud">
-            <label class="symptom-chip" onclick="toggleChip(this)">
-              <input type="checkbox" name="symptoms" value="yellow spots"> 🟡 పసుపు మచ్చలు (Yellow Spots)
-            </label>
-            <label class="symptom-chip" onclick="toggleChip(this)">
-              <input type="checkbox" name="symptoms" value="powdery white dust"> ⚪ బూడిద/తెల్లని పొడి (Powdery Mildew)
-            </label>
-            <label class="symptom-chip" onclick="toggleChip(this)">
-              <input type="checkbox" name="symptoms" value="leaf curl wrinkle"> 🍂 ఆకు ముడత (Leaf Curl)
-            </label>
-            <label class="symptom-chip" onclick="toggleChip(this)">
-              <input type="checkbox" name="symptoms" value="wilting droop"> 🥀 వాడిపోవడం (Wilting)
-            </label>
-            <label class="symptom-chip" onclick="toggleChip(this)">
-              <input type="checkbox" name="symptoms" value="fruit rot black"> 🟤 కాయ/కాండం కుళ్ళు (Rotting)
-            </label>
-            <label class="symptom-chip" onclick="toggleChip(this)">
-              <input type="checkbox" name="symptoms" value="rust orange pustules"> 🟠 తుప్పు మచ్చలు (Rust Spots)
-            </label>
-            <label class="symptom-chip" onclick="toggleChip(this)">
-              <input type="checkbox" name="symptoms" value="worm holes caterpillar"> 🐛 పురుగు కాటు రంధ్రాలు (Caterpillar)
-            </label>
+          <div class="weather-stat-lbl" data-i18n="weather_district_lbl">District Weather (Open-Meteo)</div>
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <strong id="weatherDistrictName">{{ weather.district_name if weather else 'Guntur' }}</strong>
+            <span id="weatherSourceBadge" class="badge {% if weather and weather.success %}badge-blue{% else %}badge-slate{% endif %}">
+              {% if weather and weather.success %}Open-Meteo Live{% else %}Fallback Default{% endif %}
+            </span>
           </div>
         </div>
       </div>
 
-      <!-- Section 2: Crop, Soil & Regional Inputs -->
-      <div class="section-title">
-        <div class="section-icon">📈</div>
+      <div class="weather-stat">
         <div>
-          <h3 id="sec2Title">దశ 2: పంట, నేల & దిగుబడి వివరాలు (Crop & Field Specs)</h3>
-          <p id="sec2Sub">సరైన దిగుబడి మరియు ఎరువుల సిఫార్సు కోసం వివరాలు ఇవ్వండి</p>
+          <div class="weather-stat-val" id="weatherTempVal">{{ '%.1f'|format(weather.temperature) if weather and weather.temperature is defined else '—' }} °C</div>
+          <div class="weather-stat-lbl" data-i18n="weather_temp">Temperature</div>
         </div>
       </div>
 
-      <div class="form-content">
-        <div class="grid-2">
-          <!-- Crop Selection -->
-          <div class="form-group">
-            <label class="form-label" for="crop_type">
-              <span>🌾 పంట రకం (Crop Type)</span>
-              <span class="badge-req">తప్పనిసరి</span>
-            </label>
-            <select name="crop_type" id="crop_type" class="form-control" required>
-              {% for key, val in crops.items() %}
-                <option value="{{ key }}" {% if key == 'rice' %}selected{% endif %}>
-                  {{ val.icon }} {{ val.te }}
-                </option>
-              {% endfor %}
-            </select>
-          </div>
-
-          <!-- Soil Selection -->
-          <div class="form-group">
-            <label class="form-label" for="soil_type">
-              <span>🧱 నేల రకం (Soil Type)</span>
-              <span class="badge-req">తప్పనిసరి</span>
-            </label>
-            <select name="soil_type" id="soil_type" class="form-control" required>
-              {% for key, val in soils.items() %}
-                <option value="{{ key }}" {% if key == 'black' %}selected{% endif %}>
-                  {{ val.icon }} {{ val.te }}
-                </option>
-              {% endfor %}
-            </select>
-          </div>
-        </div>
-
-        <div class="grid-3">
-          <!-- District Selection -->
-          <div class="form-group">
-            <label class="form-label" for="district">
-              <span>📍 జిల్లా / ప్రాంతం (District)</span>
-            </label>
-            <select name="district" id="district" class="form-control" onchange="updateDistrictWeather(this.value)">
-              {% for d_key, d_val in districts.items() %}
-                <option value="{{ d_key }}" {% if d_key == default_district %}selected{% endif %}>
-                  {{ d_val.name }}
-                </option>
-              {% endfor %}
-            </select>
-          </div>
-
-          <!-- Land Acreage -->
-          <div class="form-group">
-            <label class="form-label" for="acre">
-              <span>📐 విస్తీర్ణం ఎకరాల్లో (Land in Acres)</span>
-            </label>
-            <input type="number" step="0.5" min="0.1" max="200" name="acre" id="acre" class="form-control" value="2.0" required>
-          </div>
-
-          <!-- Soil Quality Rating -->
-          <div class="form-group">
-            <label class="form-label">
-              <span>🌱 నేల సారం (Soil Health Rating)</span>
-              <span class="range-val" id="sqVal">6.5 / 10</span>
-            </label>
-            <input type="range" min="1.0" max="10.0" step="0.5" value="6.5" name="soil_quality" id="soil_quality" class="form-control" style="padding:4px;" oninput="document.getElementById('sqVal').innerText = this.value + ' / 10'">
-          </div>
-        </div>
-
-        <div class="grid-2">
-          <!-- Rainfall input -->
-          <div class="form-group">
-            <label class="form-label" for="rainfall">
-              <span>🌧️ వార్షిక వర్షపాతం (Rainfall mm)</span>
-            </label>
-            <input type="number" step="10" min="50" max="3500" name="rainfall" id="rainfall" class="form-control" value="{{ weather.annual_rainfall_mm or 850 }}">
-            <span class="field-hint">వాతావరణ కేంద్రం ఆధారంగా ఆటోమేటిక్‌గా నింపబడింది</span>
-          </div>
-
-          <!-- Temperature input -->
-          <div class="form-group">
-            <label class="form-label" for="temperature">
-              <span>🌡️ సగటు ఉష్ణోగ్రత (Temperature °C)</span>
-            </label>
-            <input type="number" step="0.5" min="10" max="50" name="temperature" id="temperature" class="form-control" value="{{ weather.temperature or 28.0 }}">
-            <span class="field-hint">ప్రస్తుత వాతావరణం ఆధారంగా</span>
-          </div>
+      <div class="weather-stat">
+        <div>
+          <div class="weather-stat-val" id="weatherHumidityVal">{{ '%.0f'|format(weather.humidity) if weather and weather.humidity is defined else '—' }}%</div>
+          <div class="weather-stat-lbl" data-i18n="weather_humidity">Humidity</div>
         </div>
       </div>
 
-      <!-- Submit Section -->
-      <div class="submit-wrap">
-        <button type="submit" class="btn-submit" id="submitBtn">
-          <span>🌾 పంటను సమగ్రంగా విశ్లేషించు (Analyze Crop Now)</span>
-          <span>➔</span>
-        </button>
+      <div class="weather-stat">
+        <div>
+          <div class="weather-stat-val" id="weatherRainVal">{{ '%.1f'|format(weather.rainfall_current) if weather and weather.rainfall_current is defined else '0.0' }} mm</div>
+          <div class="weather-stat-lbl" data-i18n="weather_rain_today">24h Precip.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="weather-controls">
+      <label for="weatherDistrictSelect" class="sr-only">Select district for live weather</label>
+      <select id="weatherDistrictSelect" class="form-select" aria-label="Select district for live weather">
+        {% for key, info in districts.items() %}
+          <option value="{{ key }}" {% if key == default_district %}selected{% endif %}>{{ info.name }}</option>
+        {% endfor %}
+      </select>
+      <button type="button" id="applyWeatherBtn" class="btn btn-secondary btn-sm" data-i18n="weather_apply_btn">Fill Temp</button>
+      <button type="button" id="gpsWeatherBtn" class="btn btn-secondary btn-sm">
+        <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/>
+        </svg>
+        <span data-i18n="weather_gps_btn">Use GPS</span>
+      </button>
+    </div>
+  </section>
+
+  <!-- Main Two-Column Layout -->
+  <div class="grid-main-aside">
+    <!-- Main Form -->
+    <form id="analyzeForm" action="{{ url_for('predict') }}" method="POST" enctype="multipart/form-data" class="stack-md" novalidate>
+      <!-- Hidden provenance fields -->
+      <input type="hidden" name="district" id="formDistrict" value="{{ default_district | default('guntur') }}">
+      <input type="hidden" name="rainfall_source" id="rainfallSource" value="user">
+      <input type="hidden" name="temperature_source" id="temperatureSource" value="{% if weather and weather.success %}weather_api{% else %}default{% endif %}">
+
+      <!-- One-Click Demo Scenarios Bar -->
+      <div class="scenario-bar" role="region" aria-label="One-click sample demo scenarios">
+        <span class="scenario-label">
+          <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          <span data-i18n="demo_label">One-Click Demo Scenarios:</span>
+        </span>
+        <div class="demo-grid">
+          <button type="button" class="btn btn-secondary btn-sm" id="demoMlBtn" data-i18n="demo_ml">Supported ML Yield (Rice + Clay)</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="demoScreenBtn" data-i18n="demo_screening">Unsupported Crop (Tomato + Red)</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="demoBaselineBtn" data-i18n="demo_baseline">Baseline Check (No Photo/Symptoms)</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="demoSymptomBtn" data-i18n="demo_symptom">Symptom Screening (Chilli + Black)</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="demoWeatherBtn" data-i18n="demo_weather">Weather Fallback Info</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="demoResetBtn" data-i18n="demo_reset">Reset Form</button>
+        </div>
       </div>
 
+      <!-- Card 1: Field & Crop Parameters -->
+      <section class="card" aria-labelledby="field-card-title">
+        <div class="card-header">
+          <div class="card-title-group">
+            <span class="card-icon" aria-hidden="true">
+              <svg class="icon" viewBox="0 0 24 24">
+                <path d="M12 22V10"/><path d="M12 15C7.5 15 5 11.8 5 7.5C9.2 7.5 12 10.5 12 15Z"/><path d="M12 12C16.5 12 19 8.8 19 4.5C14.8 4.5 12 7.5 12 12Z"/>
+              </svg>
+            </span>
+            <div>
+              <h2 id="field-card-title" class="card-title" data-i18n="form_field_title">Field &amp; Crop Parameters</h2>
+              <p class="card-subtitle" data-i18n="form_field_sub">Categories trained on the 70k dataset produce validated ML forecasts. Other crops are clearly flagged as screening-only.</p>
+            </div>
+          </div>
+          <span id="categoryModeBadge" class="badge badge-green">ML Yield Enabled</span>
+        </div>
+
+        {% if not (units_verified | default(false)) %}
+        <div class="research-notice" role="note" style="margin-bottom:16px;">
+          <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true" style="margin-top:2px;"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+          <div>
+            <strong>Experimental research estimate:</strong> Original dataset provenance and yield measurement units (e.g., kg/acre vs kg/hectare) are unverified. Outputs are labeled as <code>{{ yield_unit_label | default('yield units (unverified)') }}</code>.
+          </div>
+        </div>
+        {% endif %}
+
+        <div class="form-grid">
+          <div class="form-field">
+            <label for="crop_type" class="form-label">
+              <span data-i18n="lbl_crop">Crop</span>
+            </label>
+            <select id="crop_type" name="crop_type" class="form-select" required>
+              <optgroup label="ML-Supported (Trained CSV Crops)">
+                {% for cid, meta in ml_crops.items() %}
+                  <option value="{{ cid }}" data-ml="true" {% if cid == 'rice' %}selected{% endif %}>{{ meta.en }} — {{ meta.te }}</option>
+                {% endfor %}
+              </optgroup>
+              <optgroup label="Extended Crops (Screening Only — No ML Yield)">
+                {% for cid, meta in extended_crops.items() %}
+                  <option value="{{ cid }}" data-ml="false">{{ meta.en }} — {{ meta.te }} (Screening only)</option>
+                {% endfor %}
+              </optgroup>
+            </select>
+          </div>
+
+          <div class="form-field">
+            <label for="soil_type" class="form-label">
+              <span data-i18n="lbl_soil">Soil Type</span>
+            </label>
+            <select id="soil_type" name="soil_type" class="form-select" required>
+              <optgroup label="ML-Supported (Trained CSV Soils)">
+                {% for sid, meta in ml_soils.items() %}
+                  <option value="{{ sid }}" data-ml="true" {% if sid == 'clay' %}selected{% endif %}>{{ meta.en }} — {{ meta.te }}</option>
+                {% endfor %}
+              </optgroup>
+              <optgroup label="Extended Soils (Screening Only — No ML Yield)">
+                {% for sid, meta in extended_soils.items() %}
+                  <option value="{{ sid }}" data-ml="false">{{ meta.en }} — {{ meta.te }} (Screening only)</option>
+                {% endfor %}
+              </optgroup>
+            </select>
+          </div>
+
+          <div class="form-field">
+            <label for="rainfall" class="form-label">
+              <span data-i18n="lbl_rainfall">Seasonal / Annual Rainfall</span>
+              <span id="rainfallSrcPill" class="source-pill user">User</span>
+            </label>
+            <div class="input-with-unit">
+              <input id="rainfall" name="rainfall" type="number" step="0.1" min="0" max="5000" value="548.6" class="form-input" required>
+              <span class="input-unit">mm</span>
+            </div>
+            <span class="form-hint" data-i18n="hint_rainfall">Supports decimals (e.g., 548.6). Source CSV spans ~100–1000 rainfall units.</span>
+          </div>
+
+          <div class="form-field">
+            <label for="temperature" class="form-label">
+              <span data-i18n="lbl_temp">Average Temperature</span>
+              <span id="tempSrcPill" class="source-pill {% if weather and weather.success %}weather_api{% else %}default{% endif %}">
+                {% if weather and weather.success %}Weather API{% else %}Default{% endif %}
+              </span>
+            </label>
+            <div class="input-with-unit">
+              <input id="temperature" name="temperature" type="number" step="0.1" min="-5" max="60" value="{{ '%.1f'|format(weather.temperature) if weather and weather.temperature is defined else '27.5' }}" class="form-input" required>
+              <span class="input-unit">°C</span>
+            </div>
+            <span class="form-hint" data-i18n="hint_temp">Supports decimals (e.g., 27.5 °C). Click "Fill Temp" above to copy live weather.</span>
+          </div>
+
+          <div class="form-field">
+            <label for="soil_quality" class="form-label">
+              <span data-i18n="lbl_soil_quality">Soil Quality Index (1–10)</span>
+              <strong id="soilQualityOut" style="color:var(--color-primary); font-variant-numeric:tabular-nums;">7.5</strong>
+            </label>
+            <div class="range-wrap">
+              <input id="soil_quality" name="soil_quality" type="range" min="1" max="10" step="0.5" value="7.5" class="range-input">
+              <div class="range-scale"><span>1 (Low)</span><span>5.5 (Moderate)</span><span>10 (High)</span></div>
+            </div>
+          </div>
+
+          <div class="form-field">
+            <label for="acre" class="form-label">
+              <span data-i18n="lbl_acre">Area Scaling Factor</span>
+            </label>
+            <div class="input-with-unit">
+              <input id="acre" name="acre" type="number" step="0.1" min="0.1" max="10000" value="2.0" class="form-input" required>
+              <span class="input-unit">acres</span>
+            </div>
+          </div>
+        </div>
+
+        <div id="unsupportedNotice" class="alert alert-warning" role="status" style="margin-top:16px;" hidden>
+          <svg class="icon icon-md" viewBox="0 0 24 24" aria-hidden="true" style="margin-top:2px;">
+            <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/>
+            <path d="M12 9v4"/><path d="M12 17h.01"/>
+          </svg>
+          <div>
+            <strong>Screening-only combination selected:</strong>
+            This crop or soil is outside the 6 trained CSV categories, so no ML yield number will be fabricated. Leaf/symptom screening will still run normally.
+          </div>
+        </div>
+      </section>
+
+      <!-- Card 2: Leaf Photo & Symptom Screening -->
+      <section class="card" aria-labelledby="screen-card-title">
+        <div class="card-header">
+          <div class="card-title-group">
+            <span class="card-icon blue" aria-hidden="true">
+              <svg class="icon" viewBox="0 0 24 24">
+                <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+                <circle cx="12" cy="13" r="4"/>
+              </svg>
+            </span>
+            <div>
+              <h2 id="screen-card-title" class="card-title" data-i18n="form_screening_title">Leaf Photo &amp; Symptom Screening (Optional)</h2>
+              <p class="card-subtitle" data-i18n="form_screening_sub">Photos are validated for MIME &amp; magic bytes, re-encoded privately, and deleted immediately after screening.</p>
+            </div>
+          </div>
+          <span class="badge {% if vision_api_configured %}badge-green{% else %}badge-slate{% endif %}">
+            {% if vision_api_configured %}Vision API Ready{% else %}Rule-Based Mode{% endif %}
+          </span>
+        </div>
+
+        <div id="dropzone" class="dropzone">
+          <input id="image" name="image" type="file" accept="image/jpeg,image/png,image/webp" aria-describedby="dropzone-help">
+          <div class="dropzone-content">
+            <span class="dropzone-icon" aria-hidden="true">
+              <svg class="icon icon-md" viewBox="0 0 24 24">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
+              </svg>
+            </span>
+            <strong data-i18n="drop_title">Drag &amp; drop a leaf photo here, or click to browse</strong>
+            <span id="dropzone-help" class="form-hint" data-i18n="drop_hint">JPG, PNG, or WebP · Max 5 MB · Never stored publicly</span>
+          </div>
+        </div>
+
+        <div id="imagePreviewCard" class="dropzone-preview" hidden>
+          <img id="imagePreviewThumb" src="" alt="Selected leaf photo preview">
+          <div class="dropzone-meta">
+            <div id="imagePreviewName" class="dropzone-filename"></div>
+            <div id="imagePreviewSize" class="form-hint"></div>
+          </div>
+          <button type="button" id="removeImageBtn" class="btn btn-danger-outline btn-sm" data-i18n="remove_file">Remove</button>
+        </div>
+
+        <div class="form-field" style="margin-top:18px;">
+          <span class="form-label" data-i18n="lbl_symptoms">Observed Symptoms (for rule-based screening)</span>
+          <div class="chip-group" role="group" aria-label="Observed plant symptoms">
+            {% for sym in symptoms %}
+            <div class="symptom-chip">
+              <input type="checkbox" id="sym_{{ loop.index }}" name="symptoms" value="{{ sym.value }}">
+              <label for="sym_{{ loop.index }}" data-label-en="{{ sym.en }}" data-label-te="{{ sym.te }}">{{ sym.en }}</label>
+            </div>
+            {% endfor %}
+          </div>
+          <span class="form-hint" data-i18n="symptoms_hint">Leave both photo and symptoms blank if you only need a yield forecast.</span>
+        </div>
+      </section>
+
+      <!-- Card 3: Collapsible Optional Financial Calculator Inputs -->
+      <details class="collapsible">
+        <summary>
+          <span style="display:inline-flex; align-items:center; gap:8px;">
+            <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true" style="color:var(--color-primary);">
+              <line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
+            </svg>
+            <span data-i18n="finance_toggle">Optional Financial Calculator Inputs (User-Supplied Only)</span>
+          </span>
+          <svg class="icon icon-sm chevron" viewBox="0 0 24 24" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+        </summary>
+        <div class="collapsible-body">
+          <p class="form-hint" style="margin:12px 0 14px;" data-i18n="finance_note">
+            No assumed market prices or fake costs are injected. Enter your actual local figures to compute Revenue, Net Profit, and Benefit-Cost Ratio (BCR). Because source yield units are unverified, verify unit equivalence before budgeting.
+          </p>
+          <div class="form-grid">
+            <div class="form-field full">
+              <label for="selling_price_per_kg" class="form-label" data-i18n="lbl_price_kg">Expected Selling Price (per yield unit)</label>
+              <div class="input-with-unit">
+                <input id="selling_price_per_kg" name="selling_price_per_kg" type="number" step="0.1" min="0" placeholder="e.g. 22.5" class="form-input">
+                <span class="input-unit">₹/unit</span>
+              </div>
+            </div>
+            <div class="form-field">
+              <label for="cost_seed" class="form-label" data-i18n="lbl_cost_seed">Seed Cost</label>
+              <div class="input-with-unit">
+                <input id="cost_seed" name="cost_seed" type="number" step="1" min="0" placeholder="Optional" class="form-input">
+                <span class="input-unit">₹</span>
+              </div>
+            </div>
+            <div class="form-field">
+              <label for="cost_labour" class="form-label" data-i18n="lbl_cost_labour">Labour Cost</label>
+              <div class="input-with-unit">
+                <input id="cost_labour" name="cost_labour" type="number" step="1" min="0" placeholder="Optional" class="form-input">
+                <span class="input-unit">₹</span>
+              </div>
+            </div>
+            <div class="form-field">
+              <label for="cost_fertilizer" class="form-label" data-i18n="lbl_cost_fert">Fertilizer &amp; Inputs</label>
+              <div class="input-with-unit">
+                <input id="cost_fertilizer" name="cost_fertilizer" type="number" step="1" min="0" placeholder="Optional" class="form-input">
+                <span class="input-unit">₹</span>
+              </div>
+            </div>
+            <div class="form-field">
+              <label for="cost_irrigation" class="form-label" data-i18n="lbl_cost_irr">Irrigation &amp; Power</label>
+              <div class="input-with-unit">
+                <input id="cost_irrigation" name="cost_irrigation" type="number" step="1" min="0" placeholder="Optional" class="form-input">
+                <span class="input-unit">₹</span>
+              </div>
+            </div>
+            <div class="form-field full">
+              <label for="cost_other" class="form-label" data-i18n="lbl_cost_other">Other Costs</label>
+              <div class="input-with-unit">
+                <input id="cost_other" name="cost_other" type="number" step="1" min="0" placeholder="Optional" class="form-input">
+                <span class="input-unit">₹</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </details>
+
+      <!-- Submit -->
+      <button type="submit" id="submitBtn" class="btn btn-primary btn-lg btn-block">
+        <svg class="icon icon-md" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>
+        </svg>
+        <span data-i18n="btn_submit_analyze">Run Field Analysis</span>
+      </button>
     </form>
-  </main>
 
-  <footer>
-    🌾 కిసాన్ AI / KisanAI – స్మార్ట్ వ్యవసాయ సలహా వేదిక &bull; తెలుగు రైతు మిత్రుడు &bull; Production v3.0
-  </footer>
+    <!-- Aside Transparency Panel -->
+    <aside class="stack-md" aria-label="Scientific honesty summary">
+      <section class="card card-tight card-muted">
+        <div class="card-header" style="margin-bottom:12px;">
+          <div class="card-title-group">
+            <span class="card-icon" aria-hidden="true">
+              <svg class="icon icon-sm" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            </span>
+            <h2 class="card-title" style="font-size:1rem;" data-i18n="aside_honesty_title">What This Tool Validates</h2>
+          </div>
+        </div>
+        <ul class="check-list" style="font-size:0.86rem;">
+          <li>
+            <svg class="icon icon-sm check-icon" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+            <span data-i18n="aside_honesty_1">Pre-trained Ridge Regression artifact runs only for the 6 dataset crops and 6 soils — zero runtime training.</span>
+          </li>
+          <li>
+            <svg class="icon icon-sm check-icon" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+            <span data-i18n="aside_honesty_2">Prediction intervals come from split-calibration P10–P90 residuals measured on a dedicated 20% calibration split.</span>
+          </li>
+          <li>
+            <svg class="icon icon-sm check-icon" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+            <span data-i18n="aside_honesty_3">No fabricated confidence percentages, no auto-prescribed pesticides when no photo/symptom evidence exists, and no hardcoded market prices.</span>
+          </li>
+        </ul>
+      </section>
 
-  <script>
-    let isTelugu = true;
+      <section class="card card-tight">
+        <h2 class="card-title" style="font-size:1rem; margin-bottom:10px;" data-i18n="aside_scope_title">Artifact Scope Snapshot</h2>
+        <div class="meta-list" style="grid-template-columns:1fr 1fr;">
+          <div class="meta-item">
+            <div class="meta-item-label">Selected Model</div>
+            <div class="meta-item-value" style="font-size:0.86rem; text-transform:capitalize;">{{ artifact_info.model_id if artifact_info is defined and artifact_info and artifact_info.model_id else 'ridge' }}</div>
+          </div>
+          <div class="meta-item">
+            <div class="meta-item-label">Units Status</div>
+            <div class="meta-item-value" style="font-size:0.82rem;">{% if units_verified | default(false) %}Verified{% else %}Unverified{% endif %}</div>
+          </div>
+          <div class="meta-item">
+            <div class="meta-item-label">ML Crops / Soils</div>
+            <div class="meta-item-value">{{ ml_crop_ids | length if ml_crop_ids is defined else 6 }} / {{ ml_soil_ids | length if ml_soil_ids is defined else 6 }}</div>
+          </div>
+          <div class="meta-item">
+            <div class="meta-item-label">Upload Cap</div>
+            <div class="meta-item-value">5 MB</div>
+          </div>
+        </div>
+        <a href="{{ url_for('methodology') }}" class="btn btn-secondary btn-sm btn-block" style="margin-top:14px;" data-i18n="aside_view_metrics">
+          Inspect 5-Model Holdout Report
+        </a>
+      </section>
+    </aside>
+  </div>
+</div>
+{% endblock %}
 
-    function toggleLanguage() {
-      isTelugu = !isTelugu;
-      document.getElementById('langText').innerText = isTelugu ? "English" : "తెలుగు";
-      
-      if (!isTelugu) {
-        document.getElementById('heroHeading').innerText = "AI-Powered Crop Doctor & Farm Revenue Advisor";
-        document.getElementById('heroDesc').innerText = "Snap your leaf photo, specify your soil and land. Get instant disease diagnosis, chemical/organic treatment, and expected market revenue.";
-        document.getElementById('sec1Title').innerText = "Step 1: Leaf Photo & Disease Symptoms";
-        document.getElementById('sec1Sub').innerText = "Upload an infected leaf photo or choose observed symptoms";
-        document.getElementById('upTitle').innerText = "Drag & Drop leaf photo here or tap to select";
-        document.getElementById('sec2Title').innerText = "Step 2: Crop, Soil & Climate Inputs";
-        document.getElementById('sec2Sub').innerText = "Provide field specs for accurate yield estimation";
-        document.getElementById('submitBtn').innerHTML = "<span>🌾 Run Full Crop Diagnosis & Yield Analysis</span> <span>➔</span>";
-      } else {
-        document.getElementById('heroHeading').innerText = "రైతు సంక్షేమ పంట రక్షణ & రాబడి వేదిక";
-        document.getElementById('heroDesc').innerText = "మీ పంట ఆకు ఫోటో తీయండి, నేల వివరాలు నమోదు చేయండి. వ్యాధి నిర్ధారణ, రసాయన/సేంద్రియ మందులు, మరియు మార్కెట్ రాబడిని తక్షణమే తెలుసుకోండి.";
-        document.getElementById('sec1Title').innerText = "దశ 1: పంట ఆకు ఫోటో & వ్యాధి లక్షణాలు (Disease Scanner)";
-        document.getElementById('sec1Sub').innerText = "ఆకు ఫోటో అప్‌లోడ్ చేయండి లేదా కనిపించే లక్షణాలను ఎంచుకోండి";
-        document.getElementById('upTitle').innerText = "ఆకు ఫోటో ఇక్కడ వేయండి లేదా క్లిక్ చేయండి";
-        document.getElementById('sec2Title').innerText = "దశ 2: పంట, నేల & దిగుబడి వివరాలు (Crop & Field Specs)";
-        document.getElementById('sec2Sub').innerText = "సరైన దిగుబడి మరియు ఎరువుల సిఫార్సు కోసం వివరాలు ఇవ్వండి";
-        document.getElementById('submitBtn').innerHTML = "<span>🌾 పంటను సమగ్రంగా విశ్లేషించు (Analyze Crop Now)</span> <span>➔</span>";
+{% block scripts %}
+<script>
+  (function () {
+    'use strict';
+    var mlCropIds = {{ (ml_crop_ids | default([])) | tojson }};
+    var mlSoilIds = {{ (ml_soil_ids | default([])) | tojson }};
+    var latestWeatherTemp = {{ (weather.temperature if weather and weather.temperature is defined else None) | tojson }};
+    var MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+    var ALLOWED_MIMES = ['image/jpeg', 'image/png', 'image/webp'];
+
+    var form = document.getElementById('analyzeForm');
+    var cropSelect = document.getElementById('crop_type');
+    var soilSelect = document.getElementById('soil_type');
+    var modeBadge = document.getElementById('categoryModeBadge');
+    var unsupportedNotice = document.getElementById('unsupportedNotice');
+    var rainfallInput = document.getElementById('rainfall');
+    var tempInput = document.getElementById('temperature');
+    var rainfallSource = document.getElementById('rainfallSource');
+    var tempSource = document.getElementById('temperatureSource');
+    var rainfallPill = document.getElementById('rainfallSrcPill');
+    var tempPill = document.getElementById('tempSrcPill');
+    var soilQualityInput = document.getElementById('soil_quality');
+    var soilQualityOut = document.getElementById('soilQualityOut');
+    var acreInput = document.getElementById('acre');
+    var formDistrict = document.getElementById('formDistrict');
+
+    function setSourcePill(pillEl, hiddenEl, source) {
+      hiddenEl.value = source;
+      pillEl.className = 'source-pill ' + source;
+      if (source === 'weather_api') pillEl.textContent = 'Weather API';
+      else if (source === 'default') pillEl.textContent = 'Default';
+      else pillEl.textContent = 'User';
+    }
+
+    function updateCategoryBadge() {
+      var cropOk = mlCropIds.indexOf(cropSelect.value) !== -1;
+      var soilOk = mlSoilIds.indexOf(soilSelect.value) !== -1;
+      var supported = cropOk && soilOk;
+      modeBadge.className = 'badge ' + (supported ? 'badge-green' : 'badge-amber');
+      modeBadge.textContent = supported ? 'ML Yield Enabled' : 'Screening Only';
+      unsupportedNotice.hidden = supported;
+    }
+
+    function clearAllSymptoms() {
+      document.querySelectorAll('input[name="symptoms"]').forEach(function (cb) {
+        cb.checked = false;
+      });
+    }
+
+    cropSelect.addEventListener('change', updateCategoryBadge);
+    soilSelect.addEventListener('change', updateCategoryBadge);
+    updateCategoryBadge();
+
+    soilQualityInput.addEventListener('input', function () {
+      soilQualityOut.textContent = Number(soilQualityInput.value).toFixed(1);
+    });
+
+    rainfallInput.addEventListener('input', function () {
+      setSourcePill(rainfallPill, rainfallSource, 'user');
+    });
+    tempInput.addEventListener('input', function () {
+      setSourcePill(tempPill, tempSource, 'user');
+    });
+
+    // Weather district & GPS fetch (non-blocking toasts)
+    var weatherSelect = document.getElementById('weatherDistrictSelect');
+    var applyWeatherBtn = document.getElementById('applyWeatherBtn');
+    var gpsBtn = document.getElementById('gpsWeatherBtn');
+    var weatherDistrictName = document.getElementById('weatherDistrictName');
+    var weatherSourceBadge = document.getElementById('weatherSourceBadge');
+    var weatherTempVal = document.getElementById('weatherTempVal');
+    var weatherHumidityVal = document.getElementById('weatherHumidityVal');
+    var weatherRainVal = document.getElementById('weatherRainVal');
+
+    function renderWeather(data) {
+      if (!data) return;
+      if (data.district_name) weatherDistrictName.textContent = data.district_name;
+      if (Number.isFinite(Number(data.temperature))) {
+        latestWeatherTemp = Number(data.temperature);
+        weatherTempVal.textContent = latestWeatherTemp.toFixed(1) + ' °C';
       }
-    }
-
-    function toggleChip(chip) {
-      const cb = chip.querySelector('input');
-      cb.checked = !cb.checked;
-      chip.classList.toggle('checked', cb.checked);
-    }
-
-    function previewImage(input) {
-      if (input.files && input.files[0]) {
-        const file = input.files[0];
-        const reader = new FileReader();
-        reader.onload = function(e) {
-          document.getElementById('imgPreview').src = e.target.result;
-          document.getElementById('previewFileName').innerText = file.name;
-          document.getElementById('previewFileSize').innerText = (file.size / (1024 * 1024)).toFixed(2) + " MB";
-          document.getElementById('previewContainer').style.display = 'flex';
-          document.getElementById('dropArea').style.borderColor = '#198754';
-        }
-        reader.readAsDataURL(file);
+      if (Number.isFinite(Number(data.humidity))) {
+        weatherHumidityVal.textContent = Math.round(Number(data.humidity)) + '%';
       }
+      if (Number.isFinite(Number(data.rainfall_current))) {
+        weatherRainVal.textContent = Number(data.rainfall_current).toFixed(1) + ' mm';
+      }
+      var live = Boolean(data.success);
+      weatherSourceBadge.className = 'badge ' + (live ? 'badge-blue' : 'badge-slate');
+      weatherSourceBadge.textContent = live ? 'Open-Meteo Live' : 'Fallback Default';
     }
 
-    function removeImage() {
-      document.getElementById('leafImage').value = "";
-      document.getElementById('previewContainer').style.display = 'none';
-      document.getElementById('dropArea').style.borderColor = '#81c784';
-    }
-
-    function updateDistrictWeather(districtKey) {
-      fetch('/api/weather?district=' + encodeURIComponent(districtKey))
-        .then(res => res.json())
-        .then(data => {
-          if (data.temperature) {
-            document.getElementById('temperature').value = data.temperature;
-            document.getElementById('dispTemp').innerText = data.temperature;
-          }
-          if (data.annual_rainfall_mm) {
-            document.getElementById('rainfall').value = data.annual_rainfall_mm;
-            document.getElementById('dispRain').innerText = data.annual_rainfall_mm;
-          }
-          if (data.humidity) {
-            document.getElementById('dispHumidity').innerText = data.humidity;
-          }
-          if (data.district_name) {
-            document.getElementById('weatherLocLabel').innerText = data.district_name;
-          }
+    weatherSelect.addEventListener('change', function () {
+      var dist = weatherSelect.value;
+      formDistrict.value = dist;
+      fetch('/api/weather?district=' + encodeURIComponent(dist))
+        .then(function (r) { return r.json(); })
+        .then(function (data) {
+          renderWeather(data);
+          window.KisanAI.showToast(
+            data.success
+              ? 'Updated live weather for ' + (data.district_name || dist)
+              : 'Live weather unavailable; showing fallback default values.',
+            data.success ? 'success' : 'warning',
+            3200
+          );
         })
-        .catch(err => console.log("Weather update error:", err));
-    }
+        .catch(function () {
+          window.KisanAI.showToast('Could not reach weather API. Enter values manually.', 'warning');
+        });
+    });
 
-    function fetchGPSWeather() {
-      if (!navigator.geolocation) {
-        alert("Geolocation is not supported by your browser");
+    applyWeatherBtn.addEventListener('click', function () {
+      if (latestWeatherTemp === null || !Number.isFinite(Number(latestWeatherTemp))) {
+        window.KisanAI.showToast('No live temperature available yet.', 'warning');
         return;
       }
+      tempInput.value = Number(latestWeatherTemp).toFixed(1);
+      var isLive = weatherSourceBadge.textContent.indexOf('Live') !== -1;
+      setSourcePill(tempPill, tempSource, isLive ? 'weather_api' : 'default');
+      window.KisanAI.showToast('Temperature filled from weather panel (' + tempInput.value + ' °C).', 'success', 2800);
+    });
+
+    gpsBtn.addEventListener('click', function () {
+      if (!navigator.geolocation) {
+        window.KisanAI.showToast('Geolocation is not supported in this browser.', 'warning');
+        return;
+      }
+      gpsBtn.disabled = true;
+      window.KisanAI.showToast('Requesting GPS coordinates...', 'info', 2200);
       navigator.geolocation.getCurrentPosition(
-        position => {
-          const lat = position.coords.latitude;
-          const lon = position.coords.longitude;
-          fetch(`/api/weather?lat=${lat}&lon=${lon}`)
-            .then(res => res.json())
-            .then(data => {
-              if (data.temperature) {
-                document.getElementById('temperature').value = data.temperature;
-                document.getElementById('dispTemp').innerText = data.temperature;
+        function (pos) {
+          var lat = pos.coords.latitude.toFixed(4);
+          var lon = pos.coords.longitude.toFixed(4);
+          fetch('/api/weather?lat=' + encodeURIComponent(lat) + '&lon=' + encodeURIComponent(lon))
+            .then(function (r) { return r.json(); })
+            .then(function (data) {
+              data.district_name = 'GPS (' + lat + ', ' + lon + ')';
+              renderWeather(data);
+              if (Number.isFinite(Number(data.temperature))) {
+                tempInput.value = Number(data.temperature).toFixed(1);
+                setSourcePill(tempPill, tempSource, data.success ? 'weather_api' : 'default');
               }
-              if (data.humidity) {
-                document.getElementById('dispHumidity').innerText = data.humidity;
-              }
-              document.getElementById('weatherLocLabel').innerText = `GPS (${lat.toFixed(2)}°, ${lon.toFixed(2)}°)`;
-              alert("✅ GPS వాతావరణ సమాచారం విజయవంతంగా నింపబడింది!");
-            });
+              window.KisanAI.showToast('GPS weather loaded.', data.success ? 'success' : 'warning');
+            })
+            .catch(function () {
+              window.KisanAI.showToast('Weather lookup failed for GPS coordinates.', 'error');
+            })
+            .finally(function () { gpsBtn.disabled = false; });
         },
-        error => {
-          alert("GPS అనుమతి లభించలేదు. దయచేసి జిల్లాను ఎంచుకోండి.");
-        }
+        function (err) {
+          gpsBtn.disabled = false;
+          window.KisanAI.showToast('GPS permission denied or unavailable (' + (err.message || 'error') + ').', 'warning');
+        },
+        { timeout: 8000 }
       );
+    });
+
+    // Drag & Drop Image Upload with client-side MIME + 5 MB validation
+    var dropzone = document.getElementById('dropzone');
+    var fileInput = document.getElementById('image');
+    var previewCard = document.getElementById('imagePreviewCard');
+    var previewThumb = document.getElementById('imagePreviewThumb');
+    var previewName = document.getElementById('imagePreviewName');
+    var previewSize = document.getElementById('imagePreviewSize');
+    var removeBtn = document.getElementById('removeImageBtn');
+    var activeObjectUrl = null;
+
+    function clearImagePreview() {
+      if (activeObjectUrl) {
+        URL.revokeObjectURL(activeObjectUrl);
+        activeObjectUrl = null;
+      }
+      fileInput.value = '';
+      previewCard.hidden = true;
+      previewThumb.removeAttribute('src');
     }
 
-    // Drag and Drop listeners
-    const dropArea = document.getElementById('dropArea');
-    ['dragenter', 'dragover'].forEach(eventName => {
-      dropArea.addEventListener(eventName, e => { e.preventDefault(); dropArea.classList.add('dragover'); }, false);
+    function handleSelectedFile(file) {
+      if (!file) {
+        clearImagePreview();
+        return;
+      }
+      if (ALLOWED_MIMES.indexOf(file.type) === -1) {
+        clearImagePreview();
+        window.KisanAI.showToast('Invalid file type. Only JPG, PNG, or WebP images are accepted.', 'error');
+        return;
+      }
+      if (file.size > MAX_UPLOAD_BYTES) {
+        clearImagePreview();
+        window.KisanAI.showToast('Image exceeds 5 MB limit. Please select a smaller file.', 'error');
+        return;
+      }
+      if (activeObjectUrl) URL.revokeObjectURL(activeObjectUrl);
+      activeObjectUrl = URL.createObjectURL(file);
+      previewThumb.src = activeObjectUrl;
+      previewName.textContent = file.name;
+      previewSize.textContent = (file.size / 1024).toFixed(1) + ' KB · ' + file.type;
+      previewCard.hidden = false;
+    }
+
+    fileInput.addEventListener('change', function () {
+      handleSelectedFile(fileInput.files && fileInput.files[0]);
     });
-    ['dragleave', 'drop'].forEach(eventName => {
-      dropArea.addEventListener(eventName, e => { e.preventDefault(); dropArea.classList.remove('dragover'); }, false);
+
+    ['dragenter', 'dragover'].forEach(function (evtName) {
+      dropzone.addEventListener(evtName, function (e) {
+        e.preventDefault();
+        dropzone.classList.add('dragover');
+      });
     });
-    dropArea.addEventListener('drop', e => {
-      const dt = e.dataTransfer;
-      const files = dt.files;
-      if (files.length) {
-        document.getElementById('leafImage').files = files;
-        previewImage(document.getElementById('leafImage'));
+    ['dragleave', 'drop'].forEach(function (evtName) {
+      dropzone.addEventListener(evtName, function (e) {
+        e.preventDefault();
+        dropzone.classList.remove('dragover');
+      });
+    });
+    dropzone.addEventListener('drop', function (e) {
+      var files = e.dataTransfer && e.dataTransfer.files;
+      if (files && files.length) {
+        try {
+          var dt = new DataTransfer();
+          dt.items.add(files[0]);
+          fileInput.files = dt.files;
+        } catch (err) { /* fallback */ }
+        handleSelectedFile(files[0]);
       }
     });
 
-    document.getElementById('cropForm').addEventListener('submit', function() {
-      const btn = document.getElementById('submitBtn');
-      btn.disabled = true;
-      btn.innerHTML = "<span>⏳ AI విశ్లేషిస్తోంది... వేచి ఉండండి (Analyzing Crop...)</span>";
+    removeBtn.addEventListener('click', clearImagePreview);
+
+    // One-Click Demo Scenarios
+    document.getElementById('demoMlBtn').addEventListener('click', function () {
+      cropSelect.value = 'rice';
+      soilSelect.value = 'clay';
+      rainfallInput.value = '548.6';
+      tempInput.value = '27.5';
+      soilQualityInput.value = '7.5';
+      soilQualityOut.textContent = '7.5';
+      acreInput.value = '2.0';
+      clearAllSymptoms();
+      clearImagePreview();
+      setSourcePill(rainfallPill, rainfallSource, 'user');
+      setSourcePill(tempPill, tempSource, 'user');
+      updateCategoryBadge();
+      window.KisanAI.showToast('Demo loaded: Rice + Clay (decimal rainfall 548.6, ML supported).', 'success', 3200);
     });
-  </script>
-</body>
-</html>
+
+    document.getElementById('demoScreenBtn').addEventListener('click', function () {
+      cropSelect.value = 'tomato';
+      soilSelect.value = 'red';
+      rainfallInput.value = '640.0';
+      tempInput.value = '30.2';
+      soilQualityInput.value = '6.0';
+      soilQualityOut.textContent = '6.0';
+      acreInput.value = '1.5';
+      clearAllSymptoms();
+      clearImagePreview();
+      setSourcePill(rainfallPill, rainfallSource, 'user');
+      setSourcePill(tempPill, tempSource, 'user');
+      updateCategoryBadge();
+      window.KisanAI.showToast('Demo loaded: Tomato + Red (unsupported ML category — honest refusal).', 'info', 3400);
+    });
+
+    document.getElementById('demoBaselineBtn').addEventListener('click', function () {
+      cropSelect.value = 'wheat';
+      soilSelect.value = 'loam';
+      rainfallInput.value = '549.0';
+      tempInput.value = '27.5';
+      soilQualityInput.value = '7.5';
+      soilQualityOut.textContent = '7.5';
+      acreInput.value = '1.0';
+      clearAllSymptoms();
+      clearImagePreview();
+      ['selling_price_per_kg', 'cost_seed', 'cost_labour', 'cost_fertilizer', 'cost_irrigation', 'cost_other'].forEach(function (id) {
+        var el = document.getElementById(id);
+        if (el) el.value = '';
+      });
+      setSourcePill(rainfallPill, rainfallSource, 'default');
+      setSourcePill(tempPill, tempSource, 'default');
+      updateCategoryBadge();
+      window.KisanAI.showToast('Baseline loaded: no photo, no symptoms, no price — shows honest no_assessment & awaiting_user_inputs.', 'info', 3800);
+    });
+
+    document.getElementById('demoSymptomBtn').addEventListener('click', function () {
+      cropSelect.value = 'chilli';
+      soilSelect.value = 'black';
+      rainfallInput.value = '680.0';
+      tempInput.value = '29.0';
+      soilQualityInput.value = '6.5';
+      soilQualityOut.textContent = '6.5';
+      acreInput.value = '1.5';
+      clearAllSymptoms();
+      clearImagePreview();
+      var curlCb = document.querySelector('input[name="symptoms"][value="leaf curl wrinkle"]');
+      if (curlCb) curlCb.checked = true;
+      setSourcePill(rainfallPill, rainfallSource, 'user');
+      setSourcePill(tempPill, tempSource, 'user');
+      updateCategoryBadge();
+      window.KisanAI.showToast('Demo loaded: Chilli + Black + "leaf curl wrinkle" (rule-based screening, zero fake confidence).', 'success', 3600);
+    });
+
+    document.getElementById('demoWeatherBtn').addEventListener('click', function () {
+      window.KisanAI.showToast(
+        'If Open-Meteo is offline or blocked, /api/weather returns success: false with seasonal fallback defaults labeled "Default". Manual entry always works.',
+        'warning',
+        5500
+      );
+    });
+
+    document.getElementById('demoResetBtn').addEventListener('click', function () {
+      form.reset();
+      soilQualityOut.textContent = '7.5';
+      clearImagePreview();
+      clearAllSymptoms();
+      updateCategoryBadge();
+      window.KisanAI.showToast('Form reset to defaults.', 'info', 2200);
+    });
+
+    // Submit loading state
+    var submitBtn = document.getElementById('submitBtn');
+    form.addEventListener('submit', function () {
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = '<span class="spinner" aria-hidden="true"></span><span>' + window.KisanAI.t('btn_submitting') + '</span>';
+    });
+  })();
+</script>
+{% endblock %}

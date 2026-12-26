@@ -1,9 +1,17 @@
+# Separate staging service configuration — intentionally distinct from the
+# existing live production Render service (`crop_solution`, commit `e293696`).
 services:
   - type: web
-    name: crop-ai-assistant
+    name: kisanai-v4-staging
     env: python
-    buildCommand: pip install -r requirements.txt
-    startCommand: gunicorn --bind 0.0.0.0:$PORT --workers 3 --threads 2 --timeout 60 app:app
+    branch: release/kisanai-v4
+    buildCommand: pip install -r requirements.txt && python train.py --verify
+    startCommand: gunicorn --bind 0.0.0.0:$PORT --workers 2 --threads 4 --preload --timeout 60 app:app
+    healthCheckPath: /health/ready
     envVars:
+      - key: PYTHON_VERSION
+        value: "3.13.5"
+      - key: RATE_LIMIT_PER_MINUTE
+        value: "60"
       - key: ANTHROPIC_API_KEY
         sync: false

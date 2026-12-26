@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}KisanAI — Agricultural Intelligence{% endblock %}</title>
+  <meta name="description" content="Honest bilingual crop yield forecasting, leaf health screening, live weather integration, and independent holdout model diagnostics.">
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Telugu:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+  {% block head_extra %}{% endblock %}
+</head>
+<body>
+  <a href="#main-content" class="skip-link" data-i18n="skip_to_content">Skip to main content</a>
+
+  <header class="site-header" role="banner">
+    <div class="container navbar">
+      <a href="{{ url_for('home') }}" class="brand-link" aria-label="KisanAI Home">
+        <span class="brand-mark" aria-hidden="true">
+          <svg class="icon icon-md" viewBox="0 0 24 24">
+            <path d="M12 22V10"/>
+            <path d="M12 15C7.5 15 5 11.8 5 7.5C9.2 7.5 12 10.5 12 15Z"/>
+            <path d="M12 12C16.5 12 19 8.8 19 4.5C14.8 4.5 12 7.5 12 12Z"/>
+          </svg>
+        </span>
+        <span class="brand-text">
+          <span class="brand-name">KisanAI</span>
+          <span class="brand-tag" data-i18n="brand_tag">Agricultural Intelligence</span>
+        </span>
+      </a>
+
+      <nav class="nav-desktop" aria-label="Primary navigation">
+        <a href="{{ url_for('home') }}" class="nav-link {% if request.endpoint in ('home', 'predict') %}active{% endif %}">
+          <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 3v18h18"/><path d="m7 14 4-4 3 3 5-6"/>
+          </svg>
+          <span data-i18n="nav_analyze">Analyze</span>
+        </a>
+        <a href="{{ url_for('methodology') }}" class="nav-link {% if request.endpoint == 'methodology' %}active{% endif %}">
+          <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 2a4 4 0 0 0-4 4v2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-2V6a4 4 0 0 0-4-4Z"/>
+            <path d="M9 14h6"/>
+          </svg>
+          <span data-i18n="nav_insights">Model Insights</span>
+        </a>
+        <a href="{{ url_for('api_docs') }}" class="nav-link {% if request.endpoint == 'api_docs' %}active{% endif %}">
+          <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true">
+            <polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>
+          </svg>
+          <span data-i18n="nav_api">API Docs</span>
+        </a>
+      </nav>
+
+      <div class="nav-right">
+        <button type="button" class="nav-icon-btn" data-open-history aria-label="Open local analysis history">
+          <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/>
+          </svg>
+          <span class="hide-mobile" data-i18n="nav_history">History</span>
+          <span class="history-count-badge" hidden>0</span>
+        </button>
+
+        <div class="lang-switch" role="group" aria-label="Language toggle">
+          <button type="button" class="lang-btn active" data-lang="en" aria-pressed="true">EN</button>
+          <button type="button" class="lang-btn" data-lang="te" aria-pressed="false">తెలుగు</button>
+        </div>
+
+        <button type="button" id="mobileMenuBtn" class="mobile-menu-btn" aria-label="Open menu" aria-expanded="false" aria-controls="mobileDrawer">
+          <svg class="icon icon-md" viewBox="0 0 24 24" aria-hidden="true">
+            <line x1="4" y1="6" x2="20" y2="6"/>
+            <line x1="4" y1="12" x2="20" y2="12"/>
+            <line x1="4" y1="18" x2="20" y2="18"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Mobile Navigation Drawer -->
+  <div id="mobileDrawerBackdrop" class="mobile-drawer-backdrop"></div>
+  <aside id="mobileDrawer" class="mobile-drawer" aria-label="Mobile navigation" aria-hidden="true">
+    <div class="mobile-drawer-head">
+      <strong data-i18n="nav_menu">Menu</strong>
+      <button type="button" id="mobileDrawerClose" class="btn btn-ghost btn-sm" style="color:#fff;" aria-label="Close menu">
+        <svg class="icon icon-md" viewBox="0 0 24 24" aria-hidden="true">
+          <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+    </div>
+    <div class="mobile-drawer-links">
+      <a href="{{ url_for('home') }}" class="mobile-nav-link {% if request.endpoint in ('home', 'predict') %}active{% endif %}">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="m7 14 4-4 3 3 5-6"/></svg>
+        <span data-i18n="nav_analyze">Analyze</span>
+      </a>
+      <a href="{{ url_for('methodology') }}" class="mobile-nav-link {% if request.endpoint == 'methodology' %}active{% endif %}">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+        <span data-i18n="nav_insights">Model Insights</span>
+      </a>
+      <a href="{{ url_for('api_docs') }}" class="mobile-nav-link {% if request.endpoint == 'api_docs' %}active{% endif %}">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+        <span data-i18n="nav_api">API Docs</span>
+      </a>
+      <button type="button" class="mobile-nav-link" data-open-history style="border:0;background:transparent;text-align:left;cursor:pointer;width:100%;">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>
+        <span data-i18n="nav_history">History</span>
+      </button>
+    </div>
+  </aside>
+
+  <!-- Local Analysis History Drawer -->
+  <div id="historyDrawerBackdrop" class="history-backdrop"></div>
+  <aside id="historyDrawer" class="history-drawer" aria-label="Local analysis history" aria-hidden="true">
+    <div class="history-head">
+      <div class="card-title-group">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" style="color:var(--color-primary);">
+          <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/>
+        </svg>
+        <h2 class="card-title" style="font-size:1rem;" data-i18n="hist_title">Local Analysis History</h2>
+      </div>
+      <button type="button" id="historyDrawerClose" class="btn btn-ghost btn-sm" aria-label="Close history drawer">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+    </div>
+    <div id="historyDrawerBody" class="history-body"></div>
+    <div class="history-foot">
+      <span class="form-hint" data-i18n="hist_privacy">Stored locally in your browser only.</span>
+      <button type="button" id="historyClearBtn" class="btn btn-danger-outline btn-sm" data-i18n="hist_clear">Clear All</button>
+    </div>
+  </aside>
+
+  <main id="main-content" class="page-main" role="main">
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="site-footer" role="contentinfo">
+    <div class="container footer-inner">
+      <p style="margin:0; max-width:68ch;" data-i18n="footer_note">
+        KisanAI provides decision-support screening only. Validate field treatments with a local agronomist or extension officer.
+      </p>
+      <div class="footer-links">
+        <a href="{{ url_for('home') }}" data-i18n="nav_analyze">Analyze</a>
+        <a href="{{ url_for('methodology') }}" data-i18n="nav_insights">Model Insights</a>
+        <a href="{{ url_for('api_docs') }}" data-i18n="nav_api">API Docs</a>
+        <span style="font-family:var(--font-mono); font-size:0.76rem;">v{{ app_version | default('4.0.0') }}</span>
+      </div>
+    </div>
+  </footer>
+
+  <div id="toastContainer" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+  <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

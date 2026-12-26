@@ -1,0 +1,274 @@
+{% extends "base.html" %}
+
+{% block title %}REST API Docs — KisanAI{% endblock %}
+
+{% block content %}
+<div class="container stack-lg">
+  <section class="hero-banner" aria-labelledby="api-title">
+    <div>
+      <div class="hero-eyebrow">
+        <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true">
+          <polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>
+        </svg>
+        <span data-i18n="api_eyebrow">Developer Integration</span>
+      </div>
+      <h1 id="api-title" class="hero-title" data-i18n="api_title">REST API Documentation</h1>
+      <p class="hero-desc" data-i18n="api_desc">
+        Production-hardened JSON endpoints with pre-trained artifact loading at startup, health probes, strict NaN/Infinity validation, and sliding-window rate limiting.
+      </p>
+      <div class="hero-pills">
+        <span class="hero-pill">Rate Limit: {{ rate_limit_per_minute | default(60) }} req/min per IP (429 + Retry-After)</span>
+        <span class="hero-pill">NaN / Infinity Rejected (HTTP 400)</span>
+        <span class="hero-pill">Base URL: {{ request.url_root.rstrip('/') }}</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Live Health & Quick Probe Bar -->
+  <section class="card">
+    <div class="card-header">
+      <div class="card-title-group">
+        <span class="card-icon blue" aria-hidden="true">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+        </span>
+        <div>
+          <h2 class="card-title">Live Endpoint Probes</h2>
+          <p class="card-subtitle">Query real JSON responses directly from this running server instance.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="action-bar" style="margin-bottom:14px;">
+      <button type="button" class="btn btn-primary btn-sm" data-probe="/health/live">GET /health/live</button>
+      <button type="button" class="btn btn-secondary btn-sm" data-probe="/health/ready">GET /health/ready</button>
+      <button type="button" class="btn btn-secondary btn-sm" data-probe="/health">GET /health</button>
+      <button type="button" class="btn btn-secondary btn-sm" data-probe="/api/crops">GET /api/crops</button>
+      <button type="button" class="btn btn-secondary btn-sm" data-probe="/api/metrics">GET /api/metrics</button>
+    </div>
+
+    <div id="probeMeta" class="form-hint" style="margin-bottom:8px;">Click any button above to inspect live response status, latency, and JSON body.</div>
+    <pre id="probeOutput" class="code-block" aria-live="polite">// Live response preview will appear here</pre>
+  </section>
+
+  <!-- Endpoint Cards -->
+  <section class="stack-md" aria-label="API Endpoints">
+    <!-- Health Probes -->
+    <article class="card">
+      <div class="card-header">
+        <div class="card-title-group">
+          <span class="method-badge method-get">GET</span>
+          <span class="endpoint-path">/health/live · /health/ready · /health</span>
+        </div>
+        <span class="badge badge-green">Observability (Rate-Limit Exempt)</span>
+      </div>
+      <div class="stack-sm" style="font-size:0.9rem; color:var(--color-text-secondary);">
+        <p style="margin:0;"><strong><code>GET /health/live</code></strong> — Instant liveness probe (<code>200</code> <code>{"status": "alive", "version": "4.0.0"}</code>). Never touches the ML model.</p>
+        <p style="margin:0;"><strong><code>GET /health/ready</code></strong> — Readiness probe (<code>200</code> when pre-trained artifact is loaded, <code>503</code> <code>{"status": "not_ready"}</code> if missing/unloaded). Used by Render health checks.</p>
+        <p style="margin:0;"><strong><code>GET /health</code></strong> — Lightweight compatibility status endpoint returning <code>model_id</code>, <code>model_version</code>, <code>units_verified</code>, and <code>vision_api_configured</code>.</p>
+      </div>
+    </article>
+
+    <!-- POST /api/predict -->
+    <article class="card">
+      <div class="card-header">
+        <div class="card-title-group">
+          <span class="method-badge method-post">POST</span>
+          <span class="endpoint-path">/api/predict</span>
+        </div>
+        <span class="badge badge-green">Core ML Endpoint · Rate Limited</span>
+      </div>
+      <p style="margin:0 0 14px; color:var(--color-text-secondary); font-size:0.92rem;">
+        Runs the pre-trained artifact (<code>ridge</code> v4.0.0) for the 6 dataset-trained crops and soils, returning honest
+        <code>yield_value</code>, <code>yield_unit_label</code>, <code>units_verified: false</code>, <code>prediction_disclaimer</code>,
+        and calibration-split P10–P90 intervals (compatibility aliases <code>yield_per_acre_kg</code> / <code>total_yield_kg</code> also included).
+        Rejects <code>NaN</code>, <code>Infinity</code>, <code>-Infinity</code>, booleans, malformed JSON, and out-of-range values with <code>400</code>.
+        Returns <code>429</code> with <code>Retry-After</code> when rate limit is exceeded.
+      </p>
+      <div class="grid-2">
+        <div>
+          <h3 style="margin:0 0 8px; font-size:0.86rem; text-transform:uppercase; letter-spacing:0.04em; color:var(--color-text-muted);">Request JSON</h3>
+          <pre class="code-block">{
+  "crop_type": "rice",
+  "soil_type": "clay",
+  "rainfall": 548.6,
+  "temperature": 27.5,
+  "soil_quality": 7.5,
+  "acre": 2.0,
+  "symptoms": ["yellow spots"],
+  "selling_price_per_kg": 22.0,
+  "costs": {
+    "seed": 4500,
+    "labour": 12000
+  }
+}</pre>
+        </div>
+        <div>
+          <h3 style="margin:0 0 8px; font-size:0.86rem; text-transform:uppercase; letter-spacing:0.04em; color:var(--color-text-muted);">cURL Example</h3>
+          <pre class="code-block">curl -X POST {{ request.url_root.rstrip('/') }}/api/predict \
+  -H "Content-Type: application/json" \
+  -d '{
+    "crop_type": "rice",
+    "soil_type": "clay",
+    "rainfall": 548.6,
+    "temperature": 27.5,
+    "soil_quality": 7.5,
+    "acre": 2.0
+  }'</pre>
+        </div>
+      </div>
+    </article>
+
+    <!-- GET /api/metrics -->
+    <article class="card">
+      <div class="card-header">
+        <div class="card-title-group">
+          <span class="method-badge method-get">GET</span>
+          <span class="endpoint-path">/api/metrics</span>
+        </div>
+        <span class="badge badge-green">Precomputed Metadata</span>
+      </div>
+      <p style="margin:0 0 12px; color:var(--color-text-secondary); font-size:0.92rem;">
+        Serves precomputed <code>models/model_metadata.json</code> instantaneously (no runtime training; returns <code>503</code> if metadata is missing).
+        Includes 5-model CV + untouched test comparison, SHA-256 dataset fingerprint, training timestamp, calibration coverage, crop-wise errors, and provenance audit.
+      </p>
+      <div class="action-bar">
+        <button type="button" class="btn btn-secondary btn-sm" data-probe="/api/metrics">
+          <span data-i18n="api_run_check">Run Live Check</span>
+        </button>
+      </div>
+    </article>
+
+    <!-- GET /api/crops -->
+    <article class="card">
+      <div class="card-header">
+        <div class="card-title-group">
+          <span class="method-badge method-get">GET</span>
+          <span class="endpoint-path">/api/crops</span>
+        </div>
+        <span class="badge badge-slate">Taxonomy</span>
+      </div>
+      <p style="margin:0 0 12px; color:var(--color-text-secondary); font-size:0.92rem;">
+        Lists ML-supported crops &amp; soils separately from extended screening-only crops &amp; soils along with <code>model_id</code>, <code>model_version</code>, <code>units_verified</code>, and <code>yield_unit_label</code>.
+      </p>
+      <div class="action-bar">
+        <button type="button" class="btn btn-secondary btn-sm" data-probe="/api/crops">
+          <span data-i18n="api_run_check">Run Live Check</span>
+        </button>
+      </div>
+    </article>
+
+    <!-- GET /api/weather -->
+    <article class="card">
+      <div class="card-header">
+        <div class="card-title-group">
+          <span class="method-badge method-get">GET</span>
+          <span class="endpoint-path">/api/weather</span>
+        </div>
+        <span class="badge badge-blue">Open-Meteo Proxy · Rate Limited</span>
+      </div>
+      <p style="margin:0 0 12px; color:var(--color-text-secondary); font-size:0.92rem;">
+        Query by district key (<code>?district=guntur</code>) or finite bounded coordinates (<code>?lat=16.31&amp;lon=80.44</code>).
+        Rejects <code>NaN</code>, <code>Infinity</code>, or out-of-bounds coordinates with <code>400</code> and falls back gracefully with <code>success: false</code> when offline.
+      </p>
+      <pre class="code-block">curl "{{ request.url_root.rstrip('/') }}/api/weather?district=guntur"</pre>
+    </article>
+
+    <!-- POST /api/finance -->
+    <article class="card">
+      <div class="card-header">
+        <div class="card-title-group">
+          <span class="method-badge method-post">POST</span>
+          <span class="endpoint-path">/api/finance</span>
+        </div>
+        <span class="badge badge-slate">Economics Helper · Rate Limited</span>
+      </div>
+      <p style="margin:0 0 12px; color:var(--color-text-secondary); font-size:0.92rem;">
+        Computes Gross Revenue, Total Cost, Net Profit, and BCR strictly from finite user-supplied numbers (no assumed market prices). Rejects <code>NaN</code>/<code>Infinity</code>/negative inputs with <code>400</code>.
+      </p>
+      <pre class="code-block">curl -X POST {{ request.url_root.rstrip('/') }}/api/finance \
+  -H "Content-Type: application/json" \
+  -d '{"total_yield_kg": 9263.6, "selling_price_per_kg": 22, "costs": {"seed": 4000, "labour": 10000}}'</pre>
+    </article>
+
+    <!-- POST /api/tts -->
+    <article class="card">
+      <div class="card-header">
+        <div class="card-title-group">
+          <span class="method-badge method-post">POST</span>
+          <span class="endpoint-path">/api/tts</span>
+        </div>
+        <span class="badge badge-amber">On-Demand Audio · Rate Limited</span>
+      </div>
+      <p style="margin:0 0 12px; color:var(--color-text-secondary); font-size:0.92rem;">
+        Generates bilingual audio (<code>lang: "te" | "en"</code>, max 900 chars) on demand with atomic caching.
+        Returns <code>400</code> on invalid text/language, <code>429</code> on rate limit, and <code>503</code> with <code>fallback: "web_speech"</code> if TTS is unreachable.
+      </p>
+      <pre class="code-block">curl -X POST {{ request.url_root.rstrip('/') }}/api/tts \
+  -H "Content-Type: application/json" \
+  -d '{"text": "Field analysis completed.", "lang": "en"}'</pre>
+    </article>
+
+    <!-- Error Codes Reference -->
+    <article class="card">
+      <div class="card-header">
+        <h2 class="card-title">Standard Error &amp; Rate-Limit Responses</h2>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>HTTP Code</th><th>Meaning</th><th>Example Cause</th></tr></thead>
+          <tbody>
+            <tr><td><code>400</code></td><td>Validation Error</td><td>Malformed JSON, <code>NaN</code>/<code>Infinity</code>, invalid file magic bytes, out-of-range coords</td></tr>
+            <tr><td><code>404</code></td><td>Not Found</td><td>Unknown route</td></tr>
+            <tr><td><code>405</code></td><td>Method Not Allowed</td><td><code>GET /predict</code> instead of <code>POST</code></td></tr>
+            <tr><td><code>413</code></td><td>Payload Too Large</td><td>Leaf image upload exceeds 5 MB</td></tr>
+            <tr><td><code>429</code></td><td>Too Many Requests</td><td>Exceeds {{ rate_limit_per_minute | default(60) }} req/min per IP (includes <code>Retry-After</code> header)</td></tr>
+            <tr><td><code>503</code></td><td>Service Unavailable</td><td><code>/health/ready</code> when artifact missing, <code>/api/metrics</code> if metadata missing, or TTS outage</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </article>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    'use strict';
+    var output = document.getElementById('probeOutput');
+    var meta = document.getElementById('probeMeta');
+
+    document.querySelectorAll('[data-probe]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var url = btn.getAttribute('data-probe');
+        btn.disabled = true;
+        meta.textContent = 'Requesting ' + url + '...';
+        output.textContent = '// Loading...';
+        var started = performance.now();
+
+        fetch(url, { headers: { 'Accept': 'application/json' } })
+          .then(function (resp) {
+            var elapsed = Math.round(performance.now() - started);
+            return resp.text().then(function (raw) {
+              var formatted = raw;
+              try {
+                formatted = JSON.stringify(JSON.parse(raw), null, 2);
+              } catch (e) { /* leave raw */ }
+              meta.textContent = 'GET ' + url + ' -> HTTP ' + resp.status + ' (' + elapsed + ' ms)';
+              output.textContent = formatted;
+              window.KisanAI.showToast(url + ' returned HTTP ' + resp.status, resp.ok ? 'success' : 'warning', 2600);
+            });
+          })
+          .catch(function (err) {
+            meta.textContent = 'Request failed: ' + url;
+            output.textContent = '// Network error: ' + String(err);
+            window.KisanAI.showToast('Failed to reach ' + url, 'error');
+          })
+          .finally(function () {
+            btn.disabled = false;
+          });
+      });
+    });
+  })();
+</script>
+{% endblock %}
