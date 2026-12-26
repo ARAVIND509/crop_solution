@@ -1,9 +1,10 @@
-# Separate staging service configuration — intentionally distinct from the
+# Separate FREE staging service configuration — intentionally distinct from the
 # existing live production Render service (`crop_solution`, commit `e293696`).
 services:
   - type: web
     name: crop-solution-assistance-staging
     env: python
+    plan: free
     branch: feature/v4.1-postgresql-integration
     buildCommand: pip install -r requirements.txt && python train.py --verify
     startCommand: gunicorn --bind 0.0.0.0:$PORT --workers 2 --threads 4 --preload --timeout 60 app:app
@@ -17,9 +18,9 @@ services:
         value: "10"
       - key: SESSION_COOKIE_SECURE
         value: "true"
+      # Set to the Neon POOLED connection string for the least-privilege `csa_app` role (sslmode=require).
+      # Keep migration owner credentials (DIRECT_DATABASE_URL) out of the running web service.
       - key: DATABASE_URL
-        sync: false
-      - key: DIRECT_DATABASE_URL
         sync: false
       - key: SECRET_KEY
         sync: false
