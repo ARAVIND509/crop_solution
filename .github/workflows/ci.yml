@@ -2,26 +2,134 @@ name: CI Pipeline
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, "release/**", "feature/**" ]
   pull_request:
-    branches: [ main ]
+    branches: [ main, "release/**" ]
+
+permissions:
+  contents: read
 
 jobs:
-  test:
-    runs-on: ubuntu-latest
+  verify-and-test:
+    runs-on: ubuntu-24.04
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: csa_test
+          POSTGRES_PASSWORD: csa_test_password
+          POSTGRES_DB: csa_test_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U csa_test -d csa_test_db"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+
+    env:
+      TEST_DATABASE_URL: postgresql+psycopg://csa_test:csa_test_password@localhost:5432/csa_test_db
+      DIRECT_DATABASE_URL: postgresql+psycopg://csa_test:csa_test_password@localhost:5432/csa_test_db
+      DATABASE_URL: postgresql+psycopg://csa_test:csa_test_password@localhost:5432/csa_test_db
+      SECRET_KEY: ci-ephemeral-secret-key-do-not-use-in-prod
+      SESSION_COOKIE_SECURE: "false"
+      ALLOW_DESTRUCTIVE_DB_TESTS: "1"
+
     steps:
-    - uses: actions/checkout@v3
+      - name: Check out repository
+        uses: actions/checkout@v4
 
-    - name: Set up Python
-      uses: actions/setup-python@v4
-      with:
-        python-version: "3.10"
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13.5"
+          cache: "pip"
 
-    - name: Install dependencies
-      run: |
-        python -m pip install --upgrade pip
-        pip install -r requirements.txt
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
 
-    - name: Run Pytest Test Suite
-      run: |
-        pytest tests/
+      - name: Verify versioned ML artifact & precomputed metadata
+        run: python train.py --verify
+
+      - name: Verify Alembic migration up -> down -> up on PostgreSQL 16
+        run: |
+          alembic upgrade head
+          alembic downgrade base
+          alembic upgrade head
+
+      - name: Verify idempotent model seed on PostgreSQL 16
+        run: |
+          python -m db.seed
+          python -m db.seed
+
+      - name: Check no stale uploads or generated audio files
+        run: |
+          python - <<'EOF'
+          from pathlib import Path
+          import sys
+
+          errors = []
+          uploads = Path("static/uploads")
+          if uploads.exists():
+              stale = [p for p in uploads.iterdir() if p.is_file() and p.name != ".gitkeep"]
+              if stale:
+                  errors.append(f"Stale upload files found: {[str(p) for p in stale]}")
+
+          audio = Path("static/audio")
+          if audio.exists():
+              stale_audio = [p for p in audio.glob("*.mp3")]
+              if stale_audio:
+                  errors.append(f"Stale generated MP3 files found: {[str(p) for p in stale_audio]}")
+
+          if errors:
+              for err in errors:
+                  print(err, file=sys.stderr)
+              sys.exit(1)
+          print("Hygiene check passed: no stale uploads or generated audio files.")
+          EOF
+
+      - name: Scan for hardcoded secrets or API keys
+        run: |
+          python - <<'EOF'
+          from pathlib import Path
+          import re
+          import sys
+
+          patterns = [
+              (re.compile(r"sk-ant-[A-Za-z0-9_-]{20,}"), "Anthropic API key"),
+              (re.compile(r"sk-[A-Za-z0-9]{32,}"), "API secret key"),
+              (re.compile(r"AIza[0-9A-Za-z_-]{35}"), "Google API key"),
+              (re.compile(r"ghp_[A-Za-z0-9]{36}"), "GitHub personal access token"),
+              (re.compile(r"-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----"), "Private key"),
+          ]
+          skip_dirs = {".git", "__pycache__", ".pytest_cache", "models", "data", "samples"}
+          exts = {".py", ".html", ".js", ".css", ".yml", ".yaml", ".md", ".txt", ".json", ".ini"}
+          findings = []
+
+          for path in Path(".").rglob("*"):
+              if not path.is_file():
+                  continue
+              if any(part in skip_dirs for part in path.parts):
+                  continue
+              if path.suffix.lower() not in exts and path.name not in {"Dockerfile", "Procfile"}:
+                  continue
+              try:
+                  content = path.read_text(encoding="utf-8", errors="ignore")
+              except OSError:
+                  continue
+              for pattern, label in patterns:
+                  if pattern.search(content):
+                      findings.append(f"{path}: potential {label}")
+
+          if findings:
+              for item in findings:
+                  print(item, file=sys.stderr)
+              sys.exit(1)
+          print("Secret scan passed: no hardcoded credentials detected.")
+          EOF
+
+      - name: Run full pytest suite against PostgreSQL 16
+        run: python -m pytest -v

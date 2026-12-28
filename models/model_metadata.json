@@ -1,0 +1,326 @@
+{
+  "model_id": "ridge",
+  "model_name": "Ridge Regression (Full Features, OHE + Scaled)",
+  "model_version": "4.0.0",
+  "supported_crops": [
+    "barley",
+    "cotton",
+    "maize",
+    "rice",
+    "soybean",
+    "wheat"
+  ],
+  "supported_soils": [
+    "chalky",
+    "clay",
+    "loam",
+    "peaty",
+    "sandy",
+    "silt"
+  ],
+  "feature_schema": {
+    "numeric_features": [
+      "rainfall",
+      "temperature",
+      "soil_quality"
+    ],
+    "categorical_features": [
+      "soil_type",
+      "crop_type"
+    ],
+    "all_features": [
+      "rainfall",
+      "temperature",
+      "soil_quality",
+      "soil_type",
+      "crop_type"
+    ]
+  },
+  "training_distribution": {
+    "training_means": {
+      "rainfall": 549.0,
+      "temperature": 27.5,
+      "soil_quality": 7.5,
+      "yield": 4651.2
+    },
+    "training_ranges": {
+      "rainfall": {
+        "min": 100.08,
+        "max": 999.99
+      },
+      "temperature": {
+        "min": 15.0,
+        "max": 40.0
+      },
+      "soil_quality": {
+        "min": 5.0,
+        "max": 10.0
+      }
+    },
+    "crop_means": {
+      "barley": 4676.4,
+      "cotton": 4629.8,
+      "maize": 4636.2,
+      "rice": 4644.9,
+      "soybean": 4630.4,
+      "wheat": 4644.5
+    },
+    "soil_means": {
+      "chalky": 4647.7,
+      "clay": 4638.5,
+      "loam": 4627.2,
+      "peaty": 4662.6,
+      "sandy": 4647.4,
+      "silt": 4638.2
+    },
+    "correlations": {
+      "rainfall": 0.7621,
+      "temperature": 0.0854,
+      "soil_quality": -0.0013
+    }
+  },
+  "evaluation_metrics": {
+    "evaluation_protocol": "stratified_60_20_20_train_cal_test_with_5fold_cv",
+    "random_state": 42,
+    "cv_folds": 5,
+    "dataset_rows_raw": 70000,
+    "na_rows_removed": 0,
+    "negative_yield_rows_removed": 18,
+    "dataset_rows_clean": 69982,
+    "train_rows": 41988,
+    "calibration_rows": 13997,
+    "test_rows": 13997,
+    "selected_model_id": "ridge",
+    "selected_model_name": "Ridge Regression (Full Features, OHE + Scaled)",
+    "cv_r2_mean": 0.5873,
+    "cv_r2_std": 0.006,
+    "r2_score": 0.588,
+    "r2_percentage": "58.8%",
+    "mae": 885.7,
+    "rmse": 1081.6,
+    "single_row_latency_ms": 5.15,
+    "artifact_size_kb": 1.56,
+    "peak_memory_kb": 1069.11,
+    "feature_importances": {
+      "rainfall": 98.8,
+      "temperature": 1.19,
+      "soil_quality": 0.0,
+      "soil_type": 0.0,
+      "crop_type": 0.0
+    },
+    "gbr_native_feature_importances": {
+      "rainfall": 97.15,
+      "temperature": 2.42,
+      "soil_quality": 0.11,
+      "soil_type": 0.12,
+      "crop_type": 0.2
+    },
+    "rainfall_vs_full_comparison": {
+      "rainfall_only_test_r2": 0.5824,
+      "rainfall_only_test_mae": 892.5,
+      "rainfall_only_test_rmse": 1089.0,
+      "full_model_test_r2": 0.588,
+      "full_model_test_mae": 885.7,
+      "full_model_test_rmse": 1081.6,
+      "delta_r2": 0.0056,
+      "delta_mae": -6.8,
+      "delta_rmse": -7.4
+    },
+    "crop_wise_errors": {
+      "barley": {
+        "count": 2306,
+        "r2_score": 0.5969,
+        "mae": 878.6,
+        "rmse": 1073.2
+      },
+      "cotton": {
+        "count": 2363,
+        "r2_score": 0.5941,
+        "mae": 886.5,
+        "rmse": 1085.7
+      },
+      "maize": {
+        "count": 2333,
+        "r2_score": 0.5825,
+        "mae": 897.9,
+        "rmse": 1095.6
+      },
+      "rice": {
+        "count": 2323,
+        "r2_score": 0.5685,
+        "mae": 898.5,
+        "rmse": 1097.1
+      },
+      "soybean": {
+        "count": 2318,
+        "r2_score": 0.5846,
+        "mae": 879.3,
+        "rmse": 1070.0
+      },
+      "wheat": {
+        "count": 2354,
+        "r2_score": 0.6003,
+        "mae": 873.2,
+        "rmse": 1067.7
+      }
+    },
+    "model_comparison": [
+      {
+        "id": "ridge",
+        "name": "Ridge Regression (Full Features, OHE + Scaled)",
+        "is_primary": true,
+        "cv_r2_mean": 0.5873,
+        "cv_r2_std": 0.006,
+        "cv_mae_mean": 886.0,
+        "cv_mae_std": 7.0,
+        "cv_rmse_mean": 1085.6,
+        "cv_rmse_std": 5.4,
+        "test_r2": 0.588,
+        "test_mae": 885.7,
+        "test_rmse": 1081.6,
+        "r2_score": 0.588,
+        "mae": 885.7,
+        "rmse": 1081.6,
+        "p10_p90_coverage_pct": 80.56,
+        "conformal_80_coverage_pct": 80.4,
+        "single_row_latency_ms": 5.15,
+        "artifact_size_kb": 1.56,
+        "peak_memory_kb": 1069.11,
+        "fit_and_cv_seconds": 0.6
+      },
+      {
+        "id": "gbr",
+        "name": "Gradient Boosting Regressor (OHE)",
+        "is_primary": false,
+        "cv_r2_mean": 0.5841,
+        "cv_r2_std": 0.006,
+        "cv_mae_mean": 889.2,
+        "cv_mae_std": 7.1,
+        "cv_rmse_mean": 1089.9,
+        "cv_rmse_std": 5.2,
+        "test_r2": 0.5853,
+        "test_mae": 888.7,
+        "test_rmse": 1085.3,
+        "r2_score": 0.5853,
+        "mae": 888.7,
+        "rmse": 1085.3,
+        "p10_p90_coverage_pct": 80.37,
+        "conformal_80_coverage_pct": 80.35,
+        "single_row_latency_ms": 5.149,
+        "artifact_size_kb": 142.28,
+        "peak_memory_kb": 2638.04,
+        "fit_and_cv_seconds": 76.32
+      },
+      {
+        "id": "rainfall_only",
+        "name": "Rainfall-Only Baseline (Ridge)",
+        "is_primary": false,
+        "cv_r2_mean": 0.5791,
+        "cv_r2_std": 0.0063,
+        "cv_mae_mean": 895.2,
+        "cv_mae_std": 6.2,
+        "cv_rmse_mean": 1096.4,
+        "cv_rmse_std": 5.3,
+        "test_r2": 0.5824,
+        "test_mae": 892.5,
+        "test_rmse": 1089.0,
+        "r2_score": 0.5824,
+        "mae": 892.5,
+        "rmse": 1089.0,
+        "p10_p90_coverage_pct": 80.69,
+        "conformal_80_coverage_pct": 80.84,
+        "single_row_latency_ms": 2.36,
+        "artifact_size_kb": 1.04,
+        "peak_memory_kb": 1067.88,
+        "fit_and_cv_seconds": 0.15
+      },
+      {
+        "id": "random_forest",
+        "name": "Random Forest (80 trees, depth 12, OHE)",
+        "is_primary": false,
+        "cv_r2_mean": 0.5766,
+        "cv_r2_std": 0.0059,
+        "cv_mae_mean": 897.5,
+        "cv_mae_std": 6.8,
+        "cv_rmse_mean": 1099.7,
+        "cv_rmse_std": 5.0,
+        "test_r2": 0.579,
+        "test_mae": 895.4,
+        "test_rmse": 1093.4,
+        "r2_score": 0.579,
+        "mae": 895.4,
+        "rmse": 1093.4,
+        "p10_p90_coverage_pct": 80.12,
+        "conformal_80_coverage_pct": 80.11,
+        "single_row_latency_ms": 48.243,
+        "artifact_size_kb": 7263.33,
+        "peak_memory_kb": 26870.78,
+        "fit_and_cv_seconds": 9.59
+      },
+      {
+        "id": "dummy_mean",
+        "name": "Dummy Baseline (Mean)",
+        "is_primary": false,
+        "cv_r2_mean": -0.0001,
+        "cv_r2_std": 0.0001,
+        "cv_mae_mean": 1384.3,
+        "cv_mae_std": 9.4,
+        "cv_rmse_mean": 1690.1,
+        "cv_rmse_std": 8.3,
+        "test_r2": -0.0001,
+        "test_mae": 1383.2,
+        "test_rmse": 1685.3,
+        "r2_score": -0.0001,
+        "mae": 1383.2,
+        "rmse": 1685.3,
+        "p10_p90_coverage_pct": 80.35,
+        "conformal_80_coverage_pct": 80.39,
+        "single_row_latency_ms": 0.076,
+        "artifact_size_kb": 0.52,
+        "peak_memory_kb": 1066.7,
+        "fit_and_cv_seconds": 0.07
+      }
+    ],
+    "data_audit_note": "Strict 60/20/20 stratified holdout audit (random_state=42): train=41,988, calibration=13,997, untouched test=13,997. Raw CSV SHA-256=aa287d68980d\u2026 (70,000 rows, 0 NaN removed, 18 non-positive yield rows removed, 69,982 clean rows). Units are UNVERIFIED in repository/git history \u2014 outputs are labeled as experimental research estimates, not guaranteed kg/acre. Crop means span only 46.6 units (~4,642 average) and rainfall dominates correlation (r=0.7621) and permutation importance (98.8%). Legacy models/yield_model.pkl (fit on full data) is NOT used in production or evaluation.",
+    "disk_artifact_size_kb": 4.84
+  },
+  "calibration_info": {
+    "method": "split_calibration_empirical_p10_p90_and_conformal_80",
+    "calibration_rows": 13997,
+    "p10": -1508.4,
+    "p50": -23.7,
+    "p90": 1471.2,
+    "conformal_half_width_80": 1489.4,
+    "mean_residual": -18.2,
+    "std_residual": 1090.1,
+    "achieved_p10_p90_coverage_pct": 80.56,
+    "achieved_conformal_80_coverage_pct": 80.4,
+    "target_coverage_pct": 80.0,
+    "coverage": "P10-P90 empirical calibration-split interval (target ~80%)"
+  },
+  "dataset_fingerprint": "aa287d68980d9765a113100c138af49d1cf933e6515f16a28a0f773e7c9f7ad5",
+  "training_timestamp_utc": "2026-12-26T12:07:50Z",
+  "dependency_versions": {
+    "python": "3.13.5",
+    "scikit_learn": "1.9.1",
+    "numpy": "2.2.6",
+    "pandas": "2.3.2",
+    "joblib": "1.5.2"
+  },
+  "units_verified": false,
+  "yield_unit_label": "yield units (unverified)",
+  "provenance_audit": {
+    "source_url": null,
+    "geography": "Unspecified (not documented in repository or git history)",
+    "license": "Unspecified (no dataset LICENSE file present in repository)",
+    "commit_origin": "Committed directly as data/clean_final_dataset.csv in initial commit 69b178ca",
+    "units_verified": false,
+    "yield_unit_label": "yield units (unverified)",
+    "rainfall_unit_label": "rainfall units (assumed mm in legacy UI; unverified in source CSV)",
+    "temperature_unit_label": "temperature units (assumed \u00b0C in legacy UI; range 15\u201340)",
+    "disclaimer": "Experimental research estimate only. Original dataset provenance, geography, licence, and yield measurement unit (e.g. kg/acre vs kg/hectare) are not documented in this repository. Crop and soil means are nearly uniform (~4,642 units) and rainfall dominates predictive variance; do not use for high-stakes agronomic or financial decisions."
+  },
+  "selection_reason": "Selected Ridge Regression (full features, OHE + scaled) because it achieves the highest 5-fold CV R\u00b2 (0.5873 \u00b1 0.0060) and untouched test R\u00b2 (0.5880, MAE=885.7, RMSE=1081.6), while being much smaller (1.6 KB vs GBR 142.3 KB), lower peak memory (1069 KB vs GBR 2638 KB), comparable single-row latency (5.150 ms vs GBR 5.149 ms), and directly interpretable. Note: Rainfall-Only Ridge reaches test R\u00b2=0.5824 (\u0394R\u00b2=+0.0056 from adding temperature, soil quality, soil type, and crop type).",
+  "artifact_filename": "yield_artifact_v4.joblib",
+  "disk_artifact_size_kb": 4.84
+}

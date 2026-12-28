@@ -1,9 +1,28 @@
+# Separate FREE staging service configuration — intentionally distinct from the
+# existing live production Render service (`crop_solution`, commit `e293696`).
 services:
   - type: web
-    name: crop-ai-assistant
+    name: crop-solution-assistance-staging
     env: python
-    buildCommand: pip install -r requirements.txt
-    startCommand: gunicorn --bind 0.0.0.0:$PORT --workers 3 --threads 2 --timeout 60 app:app
+    plan: free
+    branch: feature/v4.1-postgresql-integration
+    buildCommand: pip install -r requirements.txt && python train.py --verify
+    startCommand: gunicorn --bind 0.0.0.0:$PORT --workers 2 --threads 4 --preload --timeout 60 app:app
+    healthCheckPath: /health/ready
     envVars:
+      - key: PYTHON_VERSION
+        value: "3.13.5"
+      - key: RATE_LIMIT_PER_MINUTE
+        value: "60"
+      - key: AUTH_RATE_LIMIT_PER_MINUTE
+        value: "10"
+      - key: SESSION_COOKIE_SECURE
+        value: "true"
+      # Set to the Neon POOLED connection string for the least-privilege `csa_app` role (sslmode=require).
+      # Keep migration owner credentials (DIRECT_DATABASE_URL) out of the running web service.
+      - key: DATABASE_URL
+        sync: false
+      - key: SECRET_KEY
+        sync: false
       - key: ANTHROPIC_API_KEY
         sync: false

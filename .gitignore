@@ -18,7 +18,11 @@ static/uploads/*
 !static/uploads/.gitkeep
 static/*.mp3
 static/audio/*
+static/audio/*.mp3
+static/audio/*.tmp
 !static/audio/.gitkeep
+kisanai_uploads/
+*.tmp
 
 # Operating system files
 .DS_Store

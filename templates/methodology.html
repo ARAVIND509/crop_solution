@@ -1,0 +1,552 @@
+{% extends "base.html" %}
+
+{% block title %}Model Insights &amp; Data Audit — Crop Solution Assistance{% endblock %}
+
+{% block head_extra %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js" defer></script>
+{% endblock %}
+
+{% block content %}
+{% set ym = (metrics.yield_model if metrics is defined and metrics and metrics.yield_model is defined else {}) %}
+{% set de = (metrics.disease_engine if metrics is defined and metrics and metrics.disease_engine is defined else {}) %}
+{% set cal = (metrics.calibration_info if metrics is defined and metrics and metrics.calibration_info is defined else {}) %}
+{% set prov = (metrics.provenance_audit if metrics is defined and metrics and metrics.provenance_audit is defined else {}) %}
+{% set comp = ym.model_comparison | default([]) %}
+{% set fi = ym.feature_importances | default({}) %}
+{% set cm = ym.crop_means | default({}) %}
+{% set sm = ym.soil_means | default({}) %}
+{% set corr = ym.correlations | default({}) %}
+{% set cwe = ym.crop_wise_errors | default({}) %}
+{% set rv = ym.rainfall_vs_full_comparison | default({}) %}
+{% set verified = metrics.units_verified if metrics is defined and metrics and metrics.units_verified is defined else false %}
+
+<div class="container stack-lg">
+  <!-- Hero -->
+  <section class="hero-banner" aria-labelledby="meth-heading">
+    <div>
+      <div class="hero-eyebrow">
+        <svg class="icon icon-sm" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 20V10"/><path d="M18 20V4"/><path d="M6 20v-4"/>
+        </svg>
+        <span data-i18n="meth_eyebrow">Precomputed 60/20/20 Validation Report</span>
+      </div>
+      <h1 id="meth-heading" class="hero-title" data-i18n="meth_title">Model Insights &amp; Data Audit</h1>
+      <p class="hero-desc" data-i18n="meth_desc">
+        Served directly from precomputed <code>models/model_metadata.json</code> — zero runtime training. Strict stratified 60% train / 20% calibration / 20% untouched test evaluation with 5-fold CV.
+      </p>
+      <div class="hero-pills">
+        <span class="hero-pill">Artifact: v{{ metrics.model_version | default('4.0.0') }}</span>
+        <span class="hero-pill">Selected: {{ metrics.model_id | default('ridge') | upper }}</span>
+        <span class="hero-pill">Split: {{ ym.train_rows | default(41988) | fmt_num(0) }} / {{ ym.calibration_rows | default(13997) | fmt_num(0) }} / {{ ym.test_rows | default(13997) | fmt_num(0) }}</span>
+        <span class="hero-pill" style="background:{% if verified %}rgba(22,163,74,0.3){% else %}rgba(217,119,6,0.3){% endif %}; border-color:rgba(255,255,255,0.4);">
+          Units: {% if verified %}Verified{% else %}Unverified{% endif %}
+        </span>
+      </div>
+    </div>
+    <a href="{{ url_for('api_docs') }}" class="btn btn-secondary btn-sm no-print">Inspect /api/metrics</a>
+  </section>
+
+  <!-- Artifact Provenance Metadata Bar -->
+  <section class="card card-tight" aria-label="Model artifact metadata">
+    <div class="meta-list">
+      <div class="meta-item">
+        <div class="meta-item-label">Model Version</div>
+        <div class="meta-item-value">v{{ metrics.model_version | default('4.0.0') }}</div>
+      </div>
+      <div class="meta-item">
+        <div class="meta-item-label">Trained At (UTC)</div>
+        <div class="meta-item-value" style="font-family:var(--font-mono); font-size:0.82rem;">{{ metrics.training_timestamp_utc | default('—') }}</div>
+      </div>
+      <div class="meta-item">
+        <div class="meta-item-label">Units Verification</div>
+        <div class="meta-item-value">
+          <span class="badge {% if verified %}badge-green{% else %}badge-amber{% endif %}">
+            {% if verified %}Verified{% else %}Unverified — Research Estimate{% endif %}
+          </span>
+        </div>
+      </div>
+      <div class="meta-item" style="grid-column: span 2;">
+        <div class="meta-item-label">Dataset SHA-256 Fingerprint</div>
+        <div class="meta-item-value">
+          <span class="mono-pill">{{ metrics.dataset_fingerprint | default('—') }}</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Dataset Audit KPI Grid -->
+  <section aria-labelledby="audit-kpi-heading">
+    <h2 id="audit-kpi-heading" class="sr-only">Dataset Audit Metrics</h2>
+    <div class="grid-4">
+      <div class="kpi-card">
+        <span class="kpi-label">Raw / Clean Rows</span>
+        <span class="kpi-value">{{ ym.dataset_rows_raw | default(0) | fmt_num(0) }}</span>
+        <span class="kpi-meta">{{ ym.negative_yield_rows_removed | default(0) }} non-positive removed → {{ ym.dataset_rows_clean | default(0) | fmt_num(0) }}</span>
+      </div>
+      <div class="kpi-card highlight">
+        <span class="kpi-label">Selected Test R² (Ridge)</span>
+        <span class="kpi-value positive">{{ '%.4f'|format(ym.r2_score | default(0)) }}</span>
+        <span class="kpi-meta">5-fold CV: {{ '%.4f'|format(ym.cv_r2_mean | default(0)) }} ± {{ '%.4f'|format(ym.cv_r2_std | default(0)) }}</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Untouched Test MAE / RMSE</span>
+        <span class="kpi-value" style="font-size:1.3rem;">{{ ym.mae | default(0) | fmt_num(1) }} / {{ ym.rmse | default(0) | fmt_num(1) }}</span>
+        <span class="kpi-meta">{{ metrics.yield_unit_label | default('yield units (unverified)') }}</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">P10–P90 Test Coverage</span>
+        <span class="kpi-value positive">{{ cal.achieved_p10_p90_coverage_pct | default(0) | fmt_num(2) }}%</span>
+        <span class="kpi-meta">Target ~{{ cal.target_coverage_pct | default(80) | fmt_num(0) }}% ({{ cal.calibration_rows | default(0) | fmt_num(0) }} cal rows)</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Selection Justification & Unverified Units Callout -->
+  <section class="grid-2">
+    <div class="alert alert-success" role="note">
+      <svg class="icon icon-md" viewBox="0 0 24 24" aria-hidden="true" style="margin-top:2px;">
+        <polyline points="20 6 9 17 4 12"/>
+      </svg>
+      <div>
+        <div class="alert-title">Why {{ metrics.model_name | default('Ridge Regression') }} Was Selected</div>
+        <p style="margin:4px 0 0; font-size:0.88rem;">{{ metrics.selection_reason | default('Highest 5-fold CV and untouched test R² with minimal artifact size and memory footprint.') }}</p>
+      </div>
+    </div>
+
+    <div class="alert alert-warning" role="note">
+      <svg class="icon icon-md" viewBox="0 0 24 24" aria-hidden="true" style="margin-top:2px;">
+        <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/>
+        <path d="M12 9v4"/><path d="M12 17h.01"/>
+      </svg>
+      <div>
+        <div class="alert-title">Dataset Provenance &amp; Units Audit (Unverified)</div>
+        <p style="margin:4px 0 0; font-size:0.88rem;">{{ prov.disclaimer | default(ym.data_audit_note | default('Dataset units, geography, and license are not documented in this repository.')) }}</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5-Model Comparison Table -->
+  <section class="card" aria-labelledby="comparison-heading">
+    <div class="card-header">
+      <div class="card-title-group">
+        <span class="card-icon" aria-hidden="true">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="m7 14 4-4 3 3 5-6"/></svg>
+        </span>
+        <div>
+          <h2 id="comparison-heading" class="card-title">5-Model Validation Comparison (CV + Untouched 20% Test)</h2>
+          <p class="card-subtitle">All encoders and scalers fit inside scikit-learn Pipelines. Calibrated on 20% calibration split; evaluated once on untouched 20% test split.</p>
+        </div>
+      </div>
+      <span class="badge badge-green">Precomputed Artifact</span>
+    </div>
+
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Model</th>
+            <th class="num">5-Fold CV R²</th>
+            <th class="num">Test R²</th>
+            <th class="num">MAE</th>
+            <th class="num">RMSE</th>
+            <th class="num">P10–P90 Cov</th>
+            <th class="num">Latency (ms)</th>
+            <th class="num">Size (KB)</th>
+            <th class="num">Peak Mem (KB)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in comp %}
+          <tr class="{% if row.is_primary %}selected-row{% endif %}">
+            <td>
+              <strong>{{ row.name | default(row.id) }}</strong>
+              {% if row.is_primary %}
+                <span class="badge badge-green" style="margin-left:6px;">Selected</span>
+              {% elif row.id == 'rainfall_only' %}
+                <span class="badge badge-amber" style="margin-left:6px;">Baseline</span>
+              {% elif row.id == 'dummy_mean' %}
+                <span class="badge badge-slate" style="margin-left:6px;">Null</span>
+              {% endif %}
+            </td>
+            <td class="num">{{ '%.4f'|format(row.cv_r2_mean | default(0)) }} ± {{ '%.4f'|format(row.cv_r2_std | default(0)) }}</td>
+            <td class="num">{{ '%.4f'|format(row.test_r2 | default(0)) }}</td>
+            <td class="num">{{ row.test_mae | default(0) | fmt_num(1) }}</td>
+            <td class="num">{{ row.test_rmse | default(0) | fmt_num(1) }}</td>
+            <td class="num">{{ row.p10_p90_coverage_pct | default(0) | fmt_num(2) }}%</td>
+            <td class="num">{{ '%.3f'|format(row.single_row_latency_ms | default(0)) }}</td>
+            <td class="num">{{ '%.2f'|format(row.artifact_size_kb | default(0)) }}</td>
+            <td class="num">{{ row.peak_memory_kb | default(0) | fmt_num(1) }}</td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="9" style="text-align:center; color:var(--color-text-muted); padding:20px;">
+              Precomputed model comparison unavailable.
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% if rv %}
+    <p class="form-hint" style="margin:12px 0 0;">
+      <strong>Rainfall-Only vs Full Ridge finding:</strong> Rainfall alone reaches test R² <code>{{ '%.4f'|format(rv.rainfall_only_test_r2 | default(0)) }}</code>
+      (MAE {{ rv.rainfall_only_test_mae | default(0) | fmt_num(1) }}); adding temperature, soil quality, soil type, and crop type adds only
+      <code>+{{ '%.4f'|format(rv.delta_r2 | default(0)) }}</code> R² (ΔMAE {{ rv.delta_mae | default(0) | fmt_num(1) }}, ΔRMSE {{ rv.delta_rmse | default(0) | fmt_num(1) }}).
+    </p>
+    {% endif %}
+  </section>
+
+  <!-- 4 Interactive Chart.js Visualizations -->
+  <section class="grid-2" aria-label="Model Diagnostic Charts">
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">Model Comparison (Test R²)</h2>
+          <p class="card-subtitle">All 5 models incl. Rainfall-Only and Dummy Mean baseline.</p>
+        </div>
+      </div>
+      <div class="chart-box">
+        <canvas id="modelCompChart" aria-label="Bar chart comparing test R² across all 5 models"></canvas>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">Permutation Feature Importance (%)</h2>
+          <p class="card-subtitle">Measured on the untouched test split for Ridge Regression.</p>
+        </div>
+      </div>
+      <div class="chart-box">
+        <canvas id="featureImportanceChart" aria-label="Bar chart of permutation feature importances"></canvas>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">Crop-Wise Test MAE (Ridge)</h2>
+          <p class="card-subtitle">Consistent error across all 6 crops confirms uniform synthetic-like structure.</p>
+        </div>
+      </div>
+      <div class="chart-box">
+        <canvas id="cropErrorChart" aria-label="Bar chart of crop-wise MAE on untouched test split"></canvas>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div>
+          <h2 class="card-title">Mean Yield by Crop (Source CSV)</h2>
+          <p class="card-subtitle">Flat averages (~4,642 units) show minimal separation between crop classes.</p>
+        </div>
+      </div>
+      <div class="chart-box">
+        <canvas id="cropMeansChart" aria-label="Bar chart of mean yield by crop in the CSV"></canvas>
+      </div>
+    </div>
+  </section>
+
+  <!-- Split-Calibration Interval Card -->
+  <section class="card" aria-labelledby="cal-heading">
+    <div class="card-header">
+      <div>
+        <h2 id="cal-heading" class="card-title">Split-Calibration P10–P90 Prediction Interval</h2>
+        <p class="card-subtitle">Calibrated strictly on the dedicated 20% calibration split ({{ cal.calibration_rows | default(0) | fmt_num(0) }} rows) — never on test residuals.</p>
+      </div>
+      <span class="badge badge-green">Achieved: {{ cal.achieved_p10_p90_coverage_pct | default(0) | fmt_num(2) }}%</span>
+    </div>
+
+    <div class="grid-4" style="margin-bottom:14px;">
+      <div class="meta-item">
+        <div class="meta-item-label">P10 Residual</div>
+        <div class="meta-item-value" style="font-family:var(--font-mono);">{{ cal.p10 | default(0) | fmt_num(1) }}</div>
+      </div>
+      <div class="meta-item">
+        <div class="meta-item-label">P50 (Median) Residual</div>
+        <div class="meta-item-value" style="font-family:var(--font-mono);">{{ cal.p50 | default(0) | fmt_num(1) }}</div>
+      </div>
+      <div class="meta-item">
+        <div class="meta-item-label">P90 Residual</div>
+        <div class="meta-item-value" style="font-family:var(--font-mono);">+{{ cal.p90 | default(0) | fmt_num(1) }}</div>
+      </div>
+      <div class="meta-item">
+        <div class="meta-item-label">Conformal-80 Half-Width</div>
+        <div class="meta-item-value" style="font-family:var(--font-mono);">±{{ cal.conformal_half_width_80 | default(0) | fmt_num(1) }}</div>
+      </div>
+    </div>
+
+    <div style="display:flex; justify-content:space-between; font-size:0.82rem; font-weight:700; margin-bottom:6px;">
+      <span>Untouched Test Empirical Coverage (Target ~80%)</span>
+      <span>P10–P90: {{ cal.achieved_p10_p90_coverage_pct | default(0) | fmt_num(2) }}% · Conformal-80: {{ cal.achieved_conformal_80_coverage_pct | default(0) | fmt_num(2) }}%</span>
+    </div>
+    <div class="coverage-meter" aria-hidden="true">
+      <div class="coverage-meter-fill" style="width: {{ cal.achieved_p10_p90_coverage_pct | default(80) }}%;"></div>
+    </div>
+  </section>
+
+  <!-- Supported vs Unsupported Inputs Matrix -->
+  <section class="card" aria-labelledby="matrix-heading">
+    <div class="card-header">
+      <h2 id="matrix-heading" class="card-title">Supported vs Unsupported Inputs Matrix</h2>
+    </div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Category</th>
+            <th>Values</th>
+            <th>ML Yield Forecast</th>
+            <th>Disease Screening</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>ML-Trained Crops</strong></td>
+            <td>Barley, Cotton, Maize, Rice, Soybean, Wheat</td>
+            <td><span class="badge badge-green">Enabled (Ridge v4)</span></td>
+            <td>Rule sheet (Rice, Cotton, Maize) / Vision if configured</td>
+          </tr>
+          <tr>
+            <td><strong>Extended Crops</strong></td>
+            <td>Chilli, Tomato, Groundnut, Sugarcane, etc.</td>
+            <td><span class="badge badge-amber">Refused (No Substitution)</span></td>
+            <td>Rule sheet (Chilli, Tomato, Groundnut) / Vision if configured</td>
+          </tr>
+          <tr>
+            <td><strong>ML-Trained Soils</strong></td>
+            <td>Chalky, Clay, Loam, Peaty, Sandy, Silt</td>
+            <td><span class="badge badge-green">Enabled (Ridge v4)</span></td>
+            <td>N/A</td>
+          </tr>
+          <tr>
+            <td><strong>Extended Soils</strong></td>
+            <td>Black, Red, Alluvial</td>
+            <td><span class="badge badge-amber">Refused (No Substitution)</span></td>
+            <td>N/A</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Disease Architecture & Correlations -->
+  <section class="grid-2">
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">Feature Correlations with Yield</h2>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>Feature</th><th class="num">Pearson r</th></tr></thead>
+          <tbody>
+            {% for key, val in corr.items() %}
+            <tr><td><code>{{ key }}</code></td><td class="num">{{ '%.4f'|format(val) }}</td></tr>
+            {% else %}
+            <tr><td colspan="2" style="color:var(--color-text-muted);">No correlation data available.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <h2 class="card-title">Mean Yield by Soil Type (Source CSV)</h2>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>Soil</th><th class="num">Mean</th></tr></thead>
+          <tbody>
+            {% for key, val in sm.items() %}
+            <tr><td style="text-transform:capitalize;">{{ key }}</td><td class="num">{{ val | fmt_num(1) }}</td></tr>
+            {% else %}
+            <tr><td colspan="2" style="color:var(--color-text-muted);">No soil mean data available.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- Screening Architecture Flow -->
+  <section class="card" aria-labelledby="arch-heading">
+    <div class="card-header">
+      <div class="card-title-group">
+        <span class="card-icon blue" aria-hidden="true">
+          <svg class="icon" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+        </span>
+        <div>
+          <h2 id="arch-heading" class="card-title">Disease Screening &amp; Privacy Architecture</h2>
+          <p class="card-subtitle">No bundled fake CNN/ViT claims, zero fabricated confidence scores, ephemeral private image deletion.</p>
+        </div>
+      </div>
+      <span class="badge {% if de.vision_api_configured %}badge-green{% else %}badge-slate{% endif %}">
+        Vision API: {% if de.vision_api_configured %}Configured{% else %}Not Configured{% endif %}
+      </span>
+    </div>
+
+    <div class="arch-flow">
+      <div class="arch-node">
+        <span class="arch-step">Step 1 · Validate</span>
+        <h4>Magic Bytes &amp; Re-encode</h4>
+        <p>Enforce JPG/PNG/WebP, 5 MB cap, Pillow verify(), EXIF strip, max 1600 px in private temp dir.</p>
+      </div>
+      <div class="arch-node">
+        <span class="arch-step">Step 2 · Route</span>
+        <h4>Evidence-Based Branching</h4>
+        <p>Vision API if configured (timeout returns <code>vision_unavailable</code>); else symptom rule matching.</p>
+      </div>
+      <div class="arch-node">
+        <span class="arch-step">Step 3 · Guardrails</span>
+        <h4>Zero Fake Certainty</h4>
+        <p>Always <code>confidence: null</code>, <code>is_lab_diagnosis: false</code>; blank inputs return <code>no_assessment</code>.</p>
+      </div>
+      <div class="arch-node">
+        <span class="arch-step">Step 4 · Cleanup</span>
+        <h4>Guaranteed Deletion</h4>
+        <p>Temp file deleted in <code>finally:</code> on both success and exception paths; inline base64 preview only.</p>
+      </div>
+    </div>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    'use strict';
+    var modelComp = {{ (metrics.yield_model.model_comparison if metrics is defined and metrics and metrics.yield_model is defined and metrics.yield_model.model_comparison is defined else []) | tojson }};
+    var featureImportances = {{ (metrics.yield_model.feature_importances if metrics is defined and metrics and metrics.yield_model is defined and metrics.yield_model.feature_importances is defined else {}) | tojson }};
+    var cropWiseErrors = {{ (metrics.yield_model.crop_wise_errors if metrics is defined and metrics and metrics.yield_model is defined and metrics.yield_model.crop_wise_errors is defined else {}) | tojson }};
+    var cropMeans = {{ (metrics.yield_model.crop_means if metrics is defined and metrics and metrics.yield_model is defined and metrics.yield_model.crop_means is defined else {}) | tojson }};
+
+    function renderCharts() {
+      if (typeof Chart === 'undefined') {
+        document.querySelectorAll('.chart-box').forEach(function (box) {
+          box.innerHTML = '<div class="chart-fallback">Chart.js could not be loaded (offline or blocked). Exact numeric tables are shown above.</div>';
+        });
+        return;
+      }
+
+      // 1. 5-Model Comparison (Test R²)
+      var mcCtx = document.getElementById('modelCompChart');
+      if (mcCtx && modelComp.length) {
+        new Chart(mcCtx, {
+          type: 'bar',
+          data: {
+            labels: modelComp.map(function (m) {
+              var id = m.id || m.name || 'model';
+              if (id === 'ridge') return 'Ridge (Selected)';
+              if (id === 'gbr') return 'GBR';
+              if (id === 'rainfall_only') return 'Rainfall-Only';
+              if (id === 'random_forest') return 'Random Forest';
+              if (id === 'dummy_mean') return 'Dummy Mean';
+              return id;
+            }),
+            datasets: [{
+              label: 'Untouched Test R²',
+              data: modelComp.map(function (m) { return Number(m.test_r2) || 0; }),
+              backgroundColor: modelComp.map(function (m) {
+                return m.is_primary ? '#0f5132' : (m.id === 'rainfall_only' ? '#d97706' : (m.id === 'dummy_mean' ? '#94a3b8' : '#166534'));
+              }),
+              borderRadius: 6
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              y: { suggestedMin: 0, suggestedMax: 0.7 }
+            }
+          }
+        });
+      }
+
+      // 2. Permutation Feature Importance
+      var fiCtx = document.getElementById('featureImportanceChart');
+      var fiKeys = Object.keys(featureImportances || {});
+      if (fiCtx && fiKeys.length) {
+        new Chart(fiCtx, {
+          type: 'bar',
+          data: {
+            labels: fiKeys,
+            datasets: [{
+              label: 'Importance (%)',
+              data: fiKeys.map(function (k) { return Number(featureImportances[k]) || 0; }),
+              backgroundColor: ['#0f5132', '#15803d', '#22c55e', '#4ade80', '#86efac'],
+              borderRadius: 6
+            }]
+          },
+          options: {
+            indexAxis: 'y',
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: { x: { beginAtZero: true, max: 100, ticks: { callback: function (v) { return v + '%'; } } } }
+          }
+        });
+      }
+
+      // 3. Crop-Wise Test MAE
+      var ceCtx = document.getElementById('cropErrorChart');
+      var ceKeys = Object.keys(cropWiseErrors || {});
+      if (ceCtx && ceKeys.length) {
+        new Chart(ceCtx, {
+          type: 'bar',
+          data: {
+            labels: ceKeys.map(function (k) { return k.charAt(0).toUpperCase() + k.slice(1); }),
+            datasets: [{
+              label: 'Test MAE',
+              data: ceKeys.map(function (k) { return Number(cropWiseErrors[k].mae) || 0; }),
+              backgroundColor: '#1d4ed8',
+              borderRadius: 6
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: { y: { beginAtZero: true, suggestedMax: 1100 } }
+          }
+        });
+      }
+
+      // 4. Crop Means
+      var cmCtx = document.getElementById('cropMeansChart');
+      var cmKeys = Object.keys(cropMeans || {});
+      if (cmCtx && cmKeys.length) {
+        var cmVals = cmKeys.map(function (k) { return Number(cropMeans[k]) || 0; });
+        var maxMean = Math.max.apply(null, cmVals);
+        new Chart(cmCtx, {
+          type: 'bar',
+          data: {
+            labels: cmKeys.map(function (k) { return k.charAt(0).toUpperCase() + k.slice(1); }),
+            datasets: [{
+              label: 'Mean Yield (unverified units)',
+              data: cmVals,
+              backgroundColor: '#166534',
+              borderRadius: 6
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              y: {
+                beginAtZero: true,
+                suggestedMax: Math.ceil((maxMean * 1.15) / 500) * 500
+              }
+            }
+          }
+        });
+      }
+    }
+
+    if (document.readyState === 'complete') renderCharts();
+    else window.addEventListener('load', renderCharts);
+  })();
+</script>
+{% endblock %}

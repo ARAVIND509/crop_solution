@@ -1,20 +1,31 @@
 """
-Crop Disease Diagnosis & Treatment Service
-Provides plant pathology analysis, chemical sprays, and organic remedies.
+Crop Disease Screening & Curated Extension Reference Service
+
+Scientific integrity guarantees:
+1. No fabricated or hardcoded confidence percentages (confidence is ALWAYS None because
+   no calibrated local classifier is bundled and LLM self-reported probabilities are uncalibrated).
+2. Missing image AND missing symptoms -> 'no_assessment' / 'Not Assessed' with NO fake
+   'Healthy' diagnosis and NO automatic pesticide prescription.
+3. Image uploaded without ANTHROPIC_API_KEY -> 'vision_unavailable' with honest status
+   and NO guessed disease/pesticide unless symptoms were explicitly reported.
+4. Symptom selection -> 'symptom_rule_match' explicitly labeled as a possible condition
+   from rule-based screening (not a lab diagnosis), with curated extension reference guidance.
 """
 
-import os
 import base64
 import json
 import logging
+import os
+import urllib.error
 import urllib.request
+from typing import Any, Dict, List, Optional
 
 logger = logging.getLogger(__name__)
 
-# Complete Disease, Chemical, and Organic Database
-CROP_DISEASE_DB = {
+# Curated Reference Database (general extension guidance — NOT a lab diagnosis)
+CROP_DISEASE_DB: Dict[str, Dict[str, Any]] = {
     "rice": {
-        "diseases": ["Rice Blast", "Bacterial Leaf Blight", "Brown Spot", "Sheath Blight", "False Smut", "Healthy"],
+        "diseases": ["Rice Blast", "Bacterial Leaf Blight", "Brown Spot", "Sheath Blight", "False Smut"],
         "disease_info": {
             "Rice Blast": {
                 "telugu": "వరి బ్లాస్ట్ (అగ్గి తెగులు)",
@@ -51,17 +62,10 @@ CROP_DISEASE_DB = {
                 "fertilizer": "NPK 10-10-10 (stop top-dressing urea at flowering)",
                 "tips": "Spray strictly before flower opening; remove infected panicles."
             },
-            "Healthy": {
-                "telugu": "ఆరోగ్యంగా ఉంది (వ్యాధి లేదు)",
-                "pesticide": "No chemical spray needed",
-                "organic": "Jeevamrutham spray every 15 days for vigor",
-                "fertilizer": "Standard recommended NPK schedule + Micronutrient mix",
-                "tips": "Continue regular pest scouting and water management."
-            },
-        }
+        },
     },
     "tomato": {
-        "diseases": ["Late Blight", "Early Blight", "Leaf Mold", "Septoria Leaf Spot", "Yellow Leaf Curl Virus", "Healthy"],
+        "diseases": ["Late Blight", "Early Blight", "Leaf Mold", "Septoria Leaf Spot", "Yellow Leaf Curl Virus"],
         "disease_info": {
             "Late Blight": {
                 "telugu": "లేట్ బ్లైట్ (మసక తెగులు)",
@@ -98,17 +102,10 @@ CROP_DISEASE_DB = {
                 "fertilizer": "NPK 19-19-19 + Micronutrient foliar spray",
                 "tips": "Virus is transmitted by whiteflies; control whiteflies early."
             },
-            "Healthy": {
-                "telugu": "ఆరోగ్యంగా ఉంది",
-                "pesticide": "No chemical spray needed",
-                "organic": "Panchagavya foliar nutrition",
-                "fertilizer": "NPK 19-19-19 + Boron 0.2 g/L",
-                "tips": "Stake plants properly to keep leaves off the wet soil."
-            },
-        }
+        },
     },
     "cotton": {
-        "diseases": ["Bacterial Blight", "Alternaria Leaf Spot", "Fusarium Wilt", "Bollworm Damage", "Healthy"],
+        "diseases": ["Bacterial Blight", "Alternaria Leaf Spot", "Fusarium Wilt", "Bollworm Damage"],
         "disease_info": {
             "Bacterial Blight": {
                 "telugu": "బ్యాక్టీరియల్ తెగులు (నల్ల ఆకు తెగులు)",
@@ -138,17 +135,10 @@ CROP_DISEASE_DB = {
                 "fertilizer": "Calcium Nitrate + Potassium foliar spray",
                 "tips": "Install light traps and monitor male moths regularly."
             },
-            "Healthy": {
-                "telugu": "ఆరోగ్యంగా ఉంది",
-                "pesticide": "No spray required",
-                "organic": "Bio-fertilizer booster (Azospirillum)",
-                "fertilizer": "NPK 20-10-20 + Magnesium Sulfate 5 kg/acre",
-                "tips": "Keep fields weed-free to prevent pest harborage."
-            },
-        }
+        },
     },
     "chilli": {
-        "diseases": ["Powdery Mildew", "Leaf Curl Virus", "Fruit Rot (Anthracnose)", "Bacterial Wilt", "Healthy"],
+        "diseases": ["Powdery Mildew", "Leaf Curl Virus", "Fruit Rot (Anthracnose)", "Bacterial Wilt"],
         "disease_info": {
             "Powdery Mildew": {
                 "telugu": "బూడిద తెగులు",
@@ -178,17 +168,10 @@ CROP_DISEASE_DB = {
                 "fertilizer": "Potassium Nitrate + Gypsum soil application",
                 "tips": "Uproot wilted plants and lime the infected soil spot."
             },
-            "Healthy": {
-                "telugu": "ఆరోగ్యంగా ఉంది",
-                "pesticide": "No spray required",
-                "organic": "Panchagavya 3% monthly spray",
-                "fertilizer": "NPK 19-19-19 + Micronutrient cocktail",
-                "tips": "Ensure raised nursery beds and drip irrigation."
-            },
-        }
+        },
     },
     "maize": {
-        "diseases": ["Common Rust", "Northern Leaf Blight", "Gray Leaf Spot", "Fall Armyworm Damage", "Healthy"],
+        "diseases": ["Common Rust", "Northern Leaf Blight", "Gray Leaf Spot", "Fall Armyworm Damage"],
         "disease_info": {
             "Common Rust": {
                 "telugu": "సాధారణ తుప్పు తెగులు",
@@ -218,17 +201,10 @@ CROP_DISEASE_DB = {
                 "fertilizer": "Urea foliar 1% to stimulate compensatory leaf growth",
                 "tips": "Spray directed directly into the central whorl in late afternoon."
             },
-            "Healthy": {
-                "telugu": "ఆరోగ్యంగా ఉంది",
-                "pesticide": "No spray needed",
-                "organic": "Vermicompost top-dressing",
-                "fertilizer": "NPK 20-10-10 split dose at knee-high and tasseling stages",
-                "tips": "Maintain moisture during tasseling and grain filling."
-            },
-        }
+        },
     },
     "groundnut": {
-        "diseases": ["Tikka Disease (Leaf Spot)", "Rust", "Stem Rot (Collar Rot)", "Healthy"],
+        "diseases": ["Tikka Disease (Leaf Spot)", "Rust", "Stem Rot (Collar Rot)"],
         "disease_info": {
             "Tikka Disease (Leaf Spot)": {
                 "telugu": "టిక్కా ఆకు మచ్చ తెగులు",
@@ -251,26 +227,40 @@ CROP_DISEASE_DB = {
                 "fertilizer": "Calcium and Sulfur through Gypsum application",
                 "tips": "Treat seeds with Trichoderma before sowing."
             },
-            "Healthy": {
-                "telugu": "ఆరోగ్యంగా ఉంది",
-                "pesticide": "No spray needed",
-                "organic": "Rhizobium seed treatment + Jeevamrutham",
-                "fertilizer": "NPK 10-26-26 + Gypsum 200 kg/acre",
-                "tips": "Keep soil moist but well-drained during pod development."
-            },
-        }
+        },
     },
 }
 
-# Crop name normalizer
+SCREENING_CROPS = sorted(CROP_DISEASE_DB.keys())
+
+# Crop name normalizer (for disease reference DB only — NOT for ML yield encoding)
 CROP_ALIASES = {
-    "paddy": "rice", "vari": "rice",
-    "tamata": "tomato", "tamatar": "tomato",
-    "patti": "cotton", "kapas": "cotton",
-    "mirchi": "chilli", "chillies": "chilli", "chili": "chilli",
-    "mokkajonna": "maize", "corn": "maize",
-    "verusenaga": "groundnut", "peanut": "groundnut", "peanuts": "groundnut",
+    "paddy": "rice",
+    "vari": "rice",
+    "tamata": "tomato",
+    "tamatar": "tomato",
+    "patti": "cotton",
+    "kapas": "cotton",
+    "mirchi": "chilli",
+    "chillies": "chilli",
+    "chili": "chilli",
+    "mokkajonna": "maize",
+    "corn": "maize",
+    "verusenaga": "groundnut",
+    "peanut": "groundnut",
+    "peanuts": "groundnut",
 }
+
+_PREVENTIVE_HYGIENE_NOTE = (
+    "General preventive hygiene only: scout fields regularly, remove heavily infected plant debris, "
+    "avoid prolonged leaf wetness/overcrowding, and consult a local agronomist or Krishi Vigyan Kendra "
+    "(KVK) before applying any chemical treatment."
+)
+
+_EXTENSION_DISCLAIMER = (
+    "Reference guidance only — not a laboratory diagnosis. Verify identification, label rates, "
+    "and local regulations with an agricultural extension officer or KVK before spraying."
+)
 
 
 def normalize_crop_name(crop: str) -> str:
@@ -278,18 +268,37 @@ def normalize_crop_name(crop: str) -> str:
     return CROP_ALIASES.get(c, c)
 
 
-def get_treatment_plan(crop_type: str, disease_name: str) -> dict:
+def get_screening_crops() -> List[str]:
+    """Returns crops that have curated disease reference sheets."""
+    return list(SCREENING_CROPS)
+
+
+def get_treatment_plan(crop_type: str, disease_name: Optional[str]) -> Dict[str, Any]:
     """
-    Returns full chemical, organic, and fertilizer advisory for a disease.
+    Returns curated reference options for a matched crop & condition.
+    NEVER falls back to rice or assumes 'Healthy' when unmatched.
     """
     crop_key = normalize_crop_name(crop_type)
-    crop_data = CROP_DISEASE_DB.get(crop_key, CROP_DISEASE_DB["rice"])
-    disease_info = crop_data["disease_info"]
+    if not disease_name or crop_key not in CROP_DISEASE_DB:
+        return {
+            "available": False,
+            "disease": disease_name or "Not Assessed",
+            "telugu_name": "నిర్ధారణ అందుబాటులో లేదు",
+            "pesticide": None,
+            "organic": None,
+            "fertilizer": None,
+            "tips": (
+                f"No curated treatment sheet is available for '{crop_key}' / '{disease_name}'. "
+                "Please consult a local agronomist or KVK for verified guidance."
+            ),
+        }
 
-    # Match exact
+    disease_info = CROP_DISEASE_DB[crop_key]["disease_info"]
+
     if disease_name in disease_info:
         data = disease_info[disease_name]
         return {
+            "available": True,
             "disease": disease_name,
             "telugu_name": data["telugu"],
             "pesticide": data["pesticide"],
@@ -298,11 +307,11 @@ def get_treatment_plan(crop_type: str, disease_name: str) -> dict:
             "tips": data["tips"],
         }
 
-    # Match substring/fuzzy
     d_lower = disease_name.lower()
     for name, data in disease_info.items():
         if d_lower in name.lower() or name.lower() in d_lower:
             return {
+                "available": True,
                 "disease": name,
                 "telugu_name": data["telugu"],
                 "pesticide": data["pesticide"],
@@ -311,56 +320,68 @@ def get_treatment_plan(crop_type: str, disease_name: str) -> dict:
                 "tips": data["tips"],
             }
 
-    # Default healthy fallback
-    healthy_data = disease_info.get("Healthy", {
-        "telugu": "ఆరోగ్యంగా ఉంది",
-        "pesticide": "No spray needed",
-        "organic": "Panchagavya nutrition",
-        "fertilizer": "NPK 19-19-19 balanced maintenance",
-        "tips": "Continue regular pest scouting."
-    })
     return {
-        "disease": "Healthy",
-        "telugu_name": healthy_data["telugu"],
-        "pesticide": healthy_data["pesticide"],
-        "organic": healthy_data["organic"],
-        "fertilizer": healthy_data["fertilizer"],
-        "tips": healthy_data["tips"],
+        "available": False,
+        "disease": disease_name,
+        "telugu_name": "స్థానిక వ్యవసాయ అధికారిని సంప్రదించండి",
+        "pesticide": None,
+        "organic": None,
+        "fertilizer": None,
+        "tips": (
+            f"No curated extension entry matched '{disease_name}' for {crop_key.title()}. "
+            "Consult a local agronomist or KVK before applying any pesticide."
+        ),
     }
 
 
-def diagnose_by_symptoms(crop_type: str, symptoms: list) -> str:
+def diagnose_by_symptoms(crop_type: str, symptoms: List[str]) -> Optional[str]:
     """
-    Diagnoses likely disease based on farmer-selected visual symptoms.
+    Matches farmer-reported symptoms against simple heuristic keywords.
+    Returns None when no rule matches (never assumes 'Healthy' from absence of match).
     """
     crop_key = normalize_crop_name(crop_type)
-    sym_text = " ".join([s.lower() for s in symptoms])
+    sym_text = " ".join(str(s).lower() for s in symptoms if str(s).strip())
+    if not sym_text:
+        return None
 
     if "curl" in sym_text or "wrinkle" in sym_text:
-        return "Leaf Curl Virus" if crop_key in ["chilli", "tomato"] else "Yellow Leaf Curl Virus"
+        if crop_key == "chilli":
+            return "Leaf Curl Virus"
+        if crop_key == "tomato":
+            return "Yellow Leaf Curl Virus"
+        return "Leaf Curl Symptoms"
     if "white" in sym_text or "powder" in sym_text or "dust" in sym_text:
         return "Powdery Mildew"
     if "rust" in sym_text or "orange" in sym_text or "red spot" in sym_text:
         return "Common Rust" if crop_key == "maize" else "Rust"
     if "wilt" in sym_text or "droop" in sym_text or "drying" in sym_text:
-        return "Bacterial Wilt" if crop_key in ["chilli", "tomato"] else "Fusarium Wilt"
+        if crop_key in ("chilli", "tomato"):
+            return "Bacterial Wilt"
+        return "Fusarium Wilt"
     if "rot" in sym_text or "black" in sym_text or "collar" in sym_text:
-        return "Fruit Rot (Anthracnose)" if crop_key == "chilli" else "Stem Rot (Collar Rot)"
+        if crop_key == "chilli":
+            return "Fruit Rot (Anthracnose)"
+        return "Stem Rot (Collar Rot)"
     if "spot" in sym_text or "brown" in sym_text or "blight" in sym_text:
         if crop_key == "rice":
             return "Rice Blast"
         if crop_key == "groundnut":
             return "Tikka Disease (Leaf Spot)"
+        if crop_key == "cotton":
+            return "Alternaria Leaf Spot"
+        if crop_key == "maize":
+            return "Northern Leaf Blight"
         return "Early Blight"
     if "caterpillar" in sym_text or "hole" in sym_text or "worm" in sym_text:
         return "Bollworm Damage" if crop_key == "cotton" else "Fall Armyworm Damage"
 
-    return "Healthy"
+    return None
 
 
-def _call_claude_vision(image_path: str, crop_type: str) -> dict:
+def _call_claude_vision(image_path: str, crop_type: str) -> Optional[Dict[str, Any]]:
     """
-    Calls Claude 3.5 Sonnet / Vision API if ANTHROPIC_API_KEY is available.
+    Calls Anthropic Vision API strictly when ANTHROPIC_API_KEY is configured.
+    Does not request or return uncalibrated confidence percentages.
     """
     api_key = os.environ.get("ANTHROPIC_API_KEY", "").strip()
     if not api_key:
@@ -368,19 +389,27 @@ def _call_claude_vision(image_path: str, crop_type: str) -> dict:
 
     crop_key = normalize_crop_name(crop_type)
     crop_info = CROP_DISEASE_DB.get(crop_key, {})
-    diseases = ", ".join(crop_info.get("diseases", ["Healthy", "Leaf Spot", "Blight", "Rust"]))
+    candidate_list = crop_info.get("diseases", ["Leaf Spot", "Blight", "Rust", "Healthy", "Indeterminate"])
+    diseases = ", ".join(candidate_list)
 
     try:
         ext = os.path.splitext(image_path)[1].lower()
-        mime_type = "image/jpeg" if ext in [".jpg", ".jpeg"] else "image/png"
+        mime_map = {
+            ".jpg": "image/jpeg",
+            ".jpeg": "image/jpeg",
+            ".png": "image/png",
+            ".webp": "image/webp",
+        }
+        mime_type = mime_map.get(ext, "image/jpeg")
         with open(image_path, "rb") as f:
             b64_data = base64.b64encode(f.read()).decode("utf-8")
 
         prompt = (
-            f"You are an agricultural plant pathologist analyzing a {crop_type} crop leaf.\n"
-            f"Select the exact diagnosis from: {diseases}\n"
+            f"You are assisting with preliminary screening of a {crop_type} crop leaf image.\n"
+            f"Choose the closest label from: {diseases} (or 'Indeterminate' if unclear).\n"
+            "Do NOT output a confidence probability.\n"
             "Return valid JSON only:\n"
-            '{"disease":"<exact_name>","confidence":<0.0_to_1.0>,"severity":"<Mild|Moderate|Severe>","symptoms":"<brief_description>"}'
+            '{"disease":"<label>","severity":"<Unknown|Mild|Moderate|Severe>","symptoms":"<brief visible description>"}'
         )
 
         payload = json.dumps({
@@ -390,9 +419,9 @@ def _call_claude_vision(image_path: str, crop_type: str) -> dict:
                 "role": "user",
                 "content": [
                     {"type": "image", "source": {"type": "base64", "media_type": mime_type, "data": b64_data}},
-                    {"type": "text", "text": prompt}
-                ]
-            }]
+                    {"type": "text", "text": prompt},
+                ],
+            }],
         }).encode("utf-8")
 
         req = urllib.request.Request(
@@ -401,59 +430,171 @@ def _call_claude_vision(image_path: str, crop_type: str) -> dict:
             headers={
                 "Content-Type": "application/json",
                 "x-api-key": api_key,
-                "anthropic-version": "2023-06-01"
+                "anthropic-version": "2023-06-01",
             },
-            method="POST"
+            method="POST",
         )
-        with urllib.request.urlopen(req, timeout=7) as resp:
+        with urllib.request.urlopen(req, timeout=8) as resp:
             data = json.loads(resp.read().decode("utf-8"))
             content = data.get("content", [{}])[0].get("text", "")
             content = content.replace("```json", "").replace("```", "").strip()
             parsed = json.loads(content)
-            return parsed
-    except Exception as e:
-        logger.warning("Claude Vision failed: %s", e)
+            return parsed if isinstance(parsed, dict) else None
+    except (TimeoutError, urllib.error.URLError) as exc:
+        logger.warning("Vision API request timed out or failed network call: %s", exc)
+        return None
+    except Exception as exc:
+        logger.warning("Vision API screening call failed: %s", exc)
         return None
 
 
-def detect_disease(image_path: str = None, crop_type: str = "rice", symptoms: list = None) -> dict:
+def detect_disease(
+    image_path: Optional[str] = None,
+    crop_type: str = "rice",
+    symptoms: Optional[List[str]] = None,
+) -> Dict[str, Any]:
     """
-    Main disease diagnosis pipeline.
-    Combines Vision API, symptom evaluation, and verified treatment databases.
+    Honest, multi-stage screening pipeline with NO fabricated confidence scores
+    and NO automatic pesticide prescription when no evidence is provided.
     """
     crop_clean = normalize_crop_name(crop_type)
-    detected_disease = "Healthy"
-    confidence = 0.85
-    severity = "Mild"
-    symptoms_observed = "Regular green leaf tissue without significant necrotic lesions."
+    clean_symptoms = [str(s).strip() for s in (symptoms or []) if str(s).strip()]
+    has_image = bool(image_path and os.path.exists(image_path))
 
-    # Step 1: Check Claude Vision if image provided
-    if image_path and os.path.exists(image_path):
+    # Stage 1: Vision API screening when a validated image is supplied
+    if has_image:
         vision_result = _call_claude_vision(image_path, crop_clean)
         if vision_result:
-            detected_disease = vision_result.get("disease", "Healthy")
-            confidence = float(vision_result.get("confidence", 0.85))
-            severity = vision_result.get("severity", "Moderate")
-            symptoms_observed = vision_result.get("symptoms", "Visual signs detected by AI Vision.")
+            raw_disease = str(vision_result.get("disease", "Indeterminate")).strip()
+            severity = str(vision_result.get("severity", "Unknown")).strip() or "Unknown"
+            observed = str(
+                vision_result.get("symptoms", "Visual observations returned by AI-assisted screening.")
+            ).strip()
+            plan = get_treatment_plan(crop_clean, raw_disease)
+            return {
+                "status": "ai_assisted_screening",
+                "source_type": "ai_assisted_screening",
+                "analysis_mode": "ai_assisted_screening",
+                "disease": plan["disease"] if plan["available"] else raw_disease,
+                "disease_label": f"Possible {plan['disease'] if plan['available'] else raw_disease} (AI-assisted screening — not a lab diagnosis)",
+                "disease_telugu": plan["telugu_name"],
+                "confidence": None,
+                "confidence_note": "Uncalibrated AI-assisted screening — no probability score is reported.",
+                "severity": severity,
+                "image_validated": True,
+                "is_baseline": False,
+                "is_lab_diagnosis": False,
+                "symptoms": observed,
+                "pesticide": plan["pesticide"],
+                "organic": plan["organic"],
+                "fertilizer": plan["fertilizer"],
+                "tips": plan["tips"],
+                "disclaimer": _EXTENSION_DISCLAIMER,
+            }
 
-    # Step 2: If no image or vision failed, check symptoms if selected
-    if (detected_disease == "Healthy" or not image_path) and symptoms and len(symptoms) > 0:
-        detected_disease = diagnose_by_symptoms(crop_clean, symptoms)
-        confidence = 0.80
-        severity = "Moderate"
-        symptoms_observed = f"Farmer indicated symptoms: {', '.join(symptoms)}."
+    # Stage 2: Symptom rule-based screening (if farmer selected symptoms)
+    if clean_symptoms:
+        matched = diagnose_by_symptoms(crop_clean, clean_symptoms)
+        if matched is None:
+            return {
+                "status": "symptom_rule_match",
+                "source_type": "symptom_rule_match",
+                "analysis_mode": "symptom_rule_match",
+                "disease": "Inconclusive — Unmatched Symptoms",
+                "disease_label": "Inconclusive (reported symptoms did not match a rule)",
+                "disease_telugu": "స్పష్టమైన నిర్ధారణ లేదు",
+                "confidence": None,
+                "confidence_note": "Rule-based screening does not produce confidence percentages.",
+                "severity": "Unknown",
+                "image_validated": has_image,
+                "is_baseline": False,
+                "is_lab_diagnosis": False,
+                "symptoms": f"Reported symptoms ({', '.join(clean_symptoms)}) did not match a curated rule.",
+                "pesticide": None,
+                "organic": None,
+                "fertilizer": None,
+                "tips": _PREVENTIVE_HYGIENE_NOTE,
+                "disclaimer": _EXTENSION_DISCLAIMER,
+            }
 
-    # Step 3: Fetch verified chemical and organic prescription
-    plan = get_treatment_plan(crop_clean, detected_disease)
+        plan = get_treatment_plan(crop_clean, matched)
+        label_name = plan["disease"] if plan["available"] else matched
+        return {
+            "status": "symptom_rule_match",
+            "source_type": "symptom_rule_match",
+            "analysis_mode": "symptom_rule_match",
+            "disease": label_name,
+            "disease_label": f"Possible {label_name} (rule-based screening — not a lab diagnosis)",
+            "disease_telugu": plan["telugu_name"],
+            "confidence": None,
+            "confidence_note": "Rule-based screening does not produce calibrated confidence percentages.",
+            "severity": "Unknown",
+            "image_validated": has_image,
+            "is_baseline": False,
+            "is_lab_diagnosis": False,
+            "symptoms": (
+                f"Matched from reported symptoms: {', '.join(clean_symptoms)}."
+                + (
+                    " (Image validated, but automated Vision API is not configured.)"
+                    if has_image
+                    else ""
+                )
+            ),
+            "pesticide": plan["pesticide"],
+            "organic": plan["organic"],
+            "fertilizer": plan["fertilizer"],
+            "tips": plan["tips"],
+            "disclaimer": _EXTENSION_DISCLAIMER,
+        }
 
+    # Stage 3: Image validated, but automated vision provider unavailable (no symptoms supplied)
+    if has_image:
+        return {
+            "status": "vision_unavailable",
+            "source_type": "vision_unavailable",
+            "analysis_mode": "vision_unavailable",
+            "disease": "Not Assessed (Vision API Unavailable)",
+            "disease_label": "Not Assessed — Automated Vision Provider Not Configured",
+            "disease_telugu": "ఆటోమేటెడ్ చిత్ర విశ్లేషణ అందుబాటులో లేదు",
+            "confidence": None,
+            "confidence_note": "No automated image diagnosis was performed.",
+            "severity": "Unknown",
+            "image_validated": True,
+            "is_baseline": True,
+            "is_lab_diagnosis": False,
+            "symptoms": (
+                "Leaf image passed format/integrity validation, but ANTHROPIC_API_KEY is not configured "
+                "on this server. No disease was guessed and no pesticide is prescribed. Select visible "
+                "symptoms for rule-based screening or configure a vision provider."
+            ),
+            "pesticide": None,
+            "organic": None,
+            "fertilizer": None,
+            "tips": _PREVENTIVE_HYGIENE_NOTE,
+            "disclaimer": _EXTENSION_DISCLAIMER,
+        }
+
+    # Stage 4: Neither image nor symptoms provided — honest 'no_assessment'
     return {
-        "disease": plan["disease"],
-        "disease_telugu": plan["telugu_name"],
-        "confidence": round(confidence * 100, 1),
-        "severity": severity,
-        "symptoms": symptoms_observed,
-        "pesticide": plan["pesticide"],
-        "organic": plan["organic"],
-        "fertilizer": plan["fertilizer"],
-        "tips": plan["tips"],
+        "status": "no_assessment",
+        "source_type": "no_assessment",
+        "analysis_mode": "no_assessment",
+        "disease": "Not Assessed",
+        "disease_label": "Not Assessed (No Photo or Symptoms Provided)",
+        "disease_telugu": "పరిశీలన జరగలేదు (ఫోటో లేదా లక్షణాలు అందించలేదు)",
+        "confidence": None,
+        "confidence_note": "No diagnostic input was provided.",
+        "severity": "Unknown",
+        "image_validated": False,
+        "is_baseline": True,
+        "is_lab_diagnosis": False,
+        "symptoms": (
+            "No leaf photo or symptoms were provided, so no disease assessment was performed "
+            "and no pesticide is prescribed."
+        ),
+        "pesticide": None,
+        "organic": None,
+        "fertilizer": None,
+        "tips": _PREVENTIVE_HYGIENE_NOTE,
+        "disclaimer": _EXTENSION_DISCLAIMER,
     }
