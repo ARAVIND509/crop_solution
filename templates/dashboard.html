@@ -77,13 +77,16 @@
   <section class="grid-2">
     <div class="card">
       <div class="card-header">
-        <h2 class="card-title">User-Entered Financial Summary</h2>
-        <span class="badge badge-slate">{{ k.financial_estimates_count | default(0) }} records</span>
+        <h2 class="card-title">Illustrative Financial Simulation</h2>
+        <span class="badge badge-amber">{{ k.financial_estimates_count | default(0) }} records &middot; Units Unverified</span>
       </div>
       {% if fin and fin.has_data and (k.financial_estimates_count | default(0)) > 0 %}
+        <div class="research-notice" role="note" style="margin-bottom:12px;">
+          <span><strong>Illustrative arithmetic only:</strong> Underlying prediction units are unverified. Supply a verified yield quantity before making profitability decisions.</span>
+        </div>
         <div class="meta-list">
           <div class="meta-item">
-            <div class="meta-item-label">Total Gross Revenue</div>
+            <div class="meta-item-label">Simulated Gross Revenue</div>
             <div class="meta-item-value">{{ '₹{:,.0f}'.format(fin.total_gross_revenue | float) if fin.total_gross_revenue is not none else '—' }}</div>
           </div>
           <div class="meta-item">
@@ -91,12 +94,12 @@
             <div class="meta-item-value">{{ '₹{:,.0f}'.format(fin.total_cost | float) if fin.total_cost is not none else '—' }}</div>
           </div>
           <div class="meta-item">
-            <div class="meta-item-label">Total Net Profit</div>
+            <div class="meta-item-label">Simulated Net Profit</div>
             <div class="meta-item-value">{{ '₹{:,.0f}'.format(fin.total_net_profit | float) if fin.total_net_profit is not none else '—' }}</div>
           </div>
         </div>
       {% else %}
-        <p class="form-hint" style="margin:0;">No financial estimates recorded yet. Add optional selling price &amp; costs on the <a href="{{ url_for('home') }}">Analyzer</a> to track real totals here.</p>
+        <p class="form-hint" style="margin:0;">No financial simulations recorded yet. Add optional selling price &amp; costs on the <a href="{{ url_for('home') }}">Analyzer</a> to explore illustrative arithmetic.</p>
       {% endif %}
     </div>
 
