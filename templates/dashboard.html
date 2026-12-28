@@ -78,13 +78,13 @@
     <div class="card">
       <div class="card-header">
         <h2 class="card-title">User-Entered Financial Summary</h2>
-        <span class="badge badge-slate">{{ fin.record_count | default(0) }} records</span>
+        <span class="badge badge-slate">{{ k.financial_estimates_count | default(0) }} records</span>
       </div>
-      {% if fin and (fin.record_count | default(0)) > 0 %}
+      {% if fin and fin.has_data and (k.financial_estimates_count | default(0)) > 0 %}
         <div class="meta-list">
           <div class="meta-item">
             <div class="meta-item-label">Total Gross Revenue</div>
-            <div class="meta-item-value">{{ '₹{:,.0f}'.format(fin.total_revenue | float) if fin.total_revenue is not none else '—' }}</div>
+            <div class="meta-item-value">{{ '₹{:,.0f}'.format(fin.total_gross_revenue | float) if fin.total_gross_revenue is not none else '—' }}</div>
           </div>
           <div class="meta-item">
             <div class="meta-item-label">Total Entered Cost</div>

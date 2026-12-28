@@ -901,6 +901,11 @@ def predict():
                     except (ValueError, TypeError):
                         farm_uuid = None
 
+                live_weather_snap = (
+                    get_district_weather(district)
+                    if district in DISTRICT_COORDINATES
+                    else None
+                )
                 with session_scope() as db:
                     saved = persist_prediction_bundle(
                         db=db,
@@ -917,7 +922,7 @@ def predict():
                         disease=dis,
                         input_sources=input_sources,
                         farm_id=farm_uuid,
-                        weather_snapshot=None,
+                        weather_snapshot=live_weather_snap,
                         selling_price_raw=selling_price,
                         costs_raw=costs,
                     )
